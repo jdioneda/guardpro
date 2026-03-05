@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0 maximum-scale=5.0, user-scalable=yes">
+    <title>FraudGuard Pro | Quantech AI Architecture</title>
+    <!-- Corporate Theme CSS - Single External File -->
+    <link rel="stylesheet" href="quantech-corporate-theme.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+     <link rel="stylesheet" href="/frontend/quantech-corporate-theme.css">
+  <style>
+ 
+ /* Global Styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+}
+
+/* Screen Management */
+.screen {
+    display: none;
+    height: 100vh;
+    overflow-y: auto;
+}
+
+.screen.active {
+    display: block;
+}
+
+/* Login Screen */
+.login-container {
+    max-width: 450px;
+    margin: 100px auto;
+    background: white;
+    padding: 40px;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.login-container .logo {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.login-container .logo h1 {
+    color: #667eea;
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+}
+
+.login-container .logo p {
+    color: #666;
+    font-size: 1.1rem;
+}
+
+.login-form h2 {
+    color: #333;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    color: #555;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 14px;
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    font-size: 1rem;
+    transition: all 0.3s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.btn-primary {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(to right, #667eea, #764ba2);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin-top: 10px;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+}
+
+.btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-outline {
+    padding: 12px 24px;
+    background: transparent;
+    color: #667eea;
+    border: 2px solid #667eea;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.btn-outline:hover {
+    background: #667eea;
+    color: white;
+}
+
+.error-message {
+    background: #ffebee;
+    color: #c62828;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border-left: 4px solid #e74c3c;
+}
+
+.info-text {
+    text-align: center;
+    color: #666;
+    font-size: 0.9rem;
+    margin-top: 20px;
+}
+
+/* Dashboard */
+header {
+    background: white;
+    padding: 25px 40px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    margin-bottom: 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.header-left h1 {
+    color: #667eea;
+    font-size: 2rem;
+    margin-bottom: 5px;
+}
+
+.header-left p {
+    color: #666;
+    font-size: 1rem;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.header-right span {
+    font-weight: 600;
+    color: #333;
+    font-size: 1.1rem;
+}
+
+/* Stats Bar */
+.stats-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 25px;
+    margin-bottom: 35px;
+}
+
+.stat-card {
+    background: white;
+    padding: 30px;
+    border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    text-align: center;
+    transition: transform 0.3s;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+
+.stat-card.high {
+    border-top: 6px solid #e74c3c;
+}
+
+.stat-card.medium {
+    border-top: 6px solid #f39c12;
+}
+
+.stat-card.low {
+    border-top: 6px solid #27ae60;
+}
+
+.stat-label {
+    font-size: 1.1rem;
+    color: #666;
+    margin-bottom: 10px;
+    font-weight: 500;
+}
+
+.stat-value {
+    font-size: 2.8rem;
+    font-weight: 700;
+    margin: 10px 0;
+}
+
+.stat-sublabel {
+    color: #999;
+    font-size: 0.95rem;
+}
+
+.high-value { color: #e74c3c; }
+.medium-value { color: #f39c12; }
+.low-value { color: #27ae60; }
+
+/* Main Content */
+.main-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+}
+
+@media (max-width: 1024px) {
+    .main-content {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Panel */
+.panel {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.panel-header h2 {
+    color: #333;
+    font-size: 1.6rem;
+    font-weight: 600;
+}
+
+.tabs {
+    display: flex;
+    gap: 10px;
+}
+
+.tab-btn {
+    padding: 8px 20px;
+    background: #f8f9fa;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+    color: #666;
+    transition: all 0.3s;
+}
+
+.tab-btn:hover {
+    background: #e9ecef;
+}
+
+.tab-btn.active {
+    background: #667eea;
+    color: white;
+}
+
+.panel-body {
+    min-height: 300px;
+}
+
+/* Transaction List */
+.transaction-list {
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.transaction-item {
+    padding: 20px;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.transaction-item:hover {
+    background: #f8f9fa;
+    transform: translateX(5px);
+}
+
+.transaction-item.flagged {
+    background: #fff3cd;
+    border-left: 5px solid #f39c12;
+}
+
+.transaction-item.blocked {
+    background: #ffebee;
+    border-left: 5px solid #e74c3c;
+}
+
+.transaction-item.approved {
+    background: #e8f5e9;
+    border-left: 5px solid #27ae60;
+}
+
+.transaction-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.transaction-header strong {
+    font-size: 1.2rem;
+    color: #333;
+}
+
+.transaction-amount {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #667eea;
+}
+
+.transaction-meta {
+    display: flex;
+    gap: 20px;
+    font-size: 0.95rem;
+    color: #666;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #999;
+}
+
+.empty-state div {
+    font-size: 4rem;
+    margin-bottom: 20px;
+}
+
+.empty-state p {
+    margin: 8px 0;
+    font-size: 1.1rem;
+}
+
+/* Form Actions */
+.form-actions {
+    display: flex;
+    gap: 15px;
+    margin-top: 25px;
+}
+
+/* Risk Badge */
+.risk-badge {
+    display: inline-block;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 400;
+}
+
+.risk-high {
+    background: #ffebee;
+    color: red;
+}
+
+.risk-medium {
+    background: #fff3e0;
+    color: #e65100;
+}
+
+.risk-low {
+    background: #e8f5e9;
+    color: #2e7d32;
+}
+
+/* Overlay & Loading */
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    display: none;
+}
+
+.spinner {
+    width: 60px;
+    height: 60px;
+    border: 6px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #667eea;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.overlay p {
+    color: white;
+    margin-top: 20px;
+    font-size: 1.2rem;
+}
+
+/* Notification */
+.notification {
+    position: fixed;
+    top: 25px;
+    right: 25px;
+    padding: 16px 30px;
+    border-radius: 12px;
+    color: white;
+    font-weight: 600;
+    font-size: 1.05rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    transform: translateX(500px);
+    transition: transform 0.4s;
+    z-index: 1001;
+    max-width: 400px;
+}
+
+.notification.show {
+    transform: translateX(0);
+}
+
+.notification.success {
+    background: linear-gradient(to right, #27ae60, #2ecc71);
+}
+
+.notification.error {
+    background: linear-gradient(to right, #e74c3c, #c0392b);
+}
+
+.notification.info {
+    background: linear-gradient(to right, #3498db, #2980b9);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    body {
+        padding: 10px;
+    }
+
+    .stats-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .main-content {
+        grid-template-columns: 1fr;
+    }
+
+    header {
+        flex-direction: column;
+        text-align: center;
+        gap: 20px;
+        padding: 20px;
+    }
+
+    .panel {
+        padding: 20px;
+    }
+
+    .transaction-meta {
+        flex-direction: column;
+        gap: 5px;
+    }
+}
+
+
+
+
+
+   :root {
+      --primary-corporate: #1a3a5f;
+      --secondary-corporate: #2c5282;
+      --accent-corporate: #3b82f6;
+      --neutral-light: #f8fafc;
+      --neutral-mid: #e2e8f0;
+      --neutral-dark: #4a5568;
+      --success-corporate: #10b981;
+      --warning-corporate: #f59e0b;
+      --critical-corporate: #ef4444;
+      --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --transition-ease: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+      --sidebar-bg: #1e293b;
+      --sidebar-text: rgba(255, 255, 255, 0.85);
+      --sidebar-hover: rgba(59, 130, 246, 0.15);
+      --sidebar-active: #334155;
+    }
+    
+    * {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    body {
+      background-color: #f0f4f8;
+      color: #2d3748;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    
+    /* Header Styles */
+    .header {
+      background: linear-gradient(135deg, var(--primary-corporate), var(--secondary-corporate));
+      color: white;
+      padding: 0.75rem 1.5rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .header h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .header h1 i {
+      font-size: 1.8rem;
+      color: var(--accent-corporate);
+    }
+    
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+    
+    .tagline {
+      font-size: 0.95rem;
+      opacity: 0.95;
+      font-weight: 400;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    
+    .btn-menu {
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: white;
+      padding: 0.45rem 1.1rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 4px;
+      transition: var(--transition-ease);
+    }
+    
+    .btn-menu:hover {
+      background: rgba(255, 255, 255, 0.25);
+      transform: translateY(-1px);
+    }
+    
+    /* Sidebar Menu Styles */
+    .offcanvas-end {
+      width: 320px;
+      background: var(--sidebar-bg);
+      color: var(--sidebar-text);
+      box-shadow: -5px 0 25px rgba(0, 0, 0, 0.15);
+    }
+    
+    .offcanvas-header {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 1.25rem 1.5rem;
+    }
+    
+    .offcanvas-title {
+      font-weight: 700;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .btn-close {
+      filter: brightness(0) invert(1);
+    }
+    
+    .offcanvas-body {
+      padding: 0;
+    }
+    
+    .menu-section {
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-weight: 600;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+    }
+    
+    .list-group {
+      padding: 0.5rem 0;
+    }
+    
+    .list-group-item {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      color: var(--sidebar-text);
+      padding: 0.85rem 1.75rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: var(--transition-ease);
+      border-left: 3px solid transparent;
+    }
+    
+    .list-group-item:hover {
+      background: var(--sidebar-hover);
+      color: white;
+      border-left: 3px solid var(--accent-corporate);
+      padding-left: 1.65rem;
+    }
+    
+    .list-group-item.active {
+      background: var(--sidebar-active);
+      color: white;
+      border-left: 3px solid var(--accent-corporate);
+      font-weight: 600;
+    }
+    
+    .list-group-item i {
+      width: 24px;
+      text-align: center;
+      font-size: 1.1rem;
+    }
+    
+    .menu-footer {
+      padding: 1.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.6);
+      line-height: 1.6;
+    }
+    
+    .menu-footer .version {
+      display: block;
+      margin-top: 0.5rem;
+      font-weight: 500;
+      color: var(--accent-corporate);
+    }
+    
+    /* Introduction Panel */
+    .intro-panel {
+      background: white;
+      border-left: 4px solid var(--accent-corporate);
+      border-radius: 0 4px 4px 0;
+      padding: 1.25rem;
+      margin: 1.75rem auto;
+      max-width: 950px;
+      box-shadow: var(--card-shadow);
+      line-height: 1.7;
+    }
+    
+    .intro-panel p {
+      margin: 0.5rem 0;
+      color: var(--neutral-dark);
+    }
+    
+    .intro-panel strong {
+      color: var(--secondary-corporate);
+      font-weight: 600;
+    }
+    
+    /* Card System */
+    .card-container {
+      max-width: 1400px;
+      margin: 0 auto 2.5rem;
+    }
+    
+    .section-title {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--primary-corporate);
+      margin: 2.25rem 0 1.5rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--neutral-mid);
+      text-align: center;
+    }
+    
+    .card {
+      border-radius: 10px;
+      box-shadow: var(--card-shadow);
+      border: 1px solid var(--neutral-mid);
+      transition: var(--transition-ease);
+      height: 100%;
+      background: white;
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      border-color: var(--accent-corporate);
+    }
+    
+    .card-body {
+      padding: 1.5rem;
+      text-align: center;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    
+    .card-icon {
+      width: 68px;
+      height: 68px;
+      background: linear-gradient(135deg, var(--primary-corporate), var(--secondary-corporate));
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1.25rem;
+      color: white;
+      font-size: 1.75rem;
+      box-shadow: 0 4px 6px rgba(26, 58, 95, 0.25);
+    }
+    
+    .card-title {
+      font-weight: 700;
+      font-size: 1.35rem;
+      margin-bottom: 0.75rem;
+      color: var(--secondary-corporate);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .card-text {
+      color: var(--neutral-dark);
+      font-size: 0.98rem;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      margin-bottom: 0.75rem;
+    }
+    
+    .card-link {
+      display: inline-block;
+      margin-top: auto;
+      color: var(--accent-corporate);
+      font-weight: 500;
+      text-decoration: none;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      transition: var(--transition-ease);
+      align-self: center;
+    }
+    
+    .card-link:hover {
+      background-color: rgba(59, 130, 246, 0.08);
+      text-decoration: underline;
+      color: var(--secondary-corporate);
+    }
+    
+    /* Category Color System */
+    .category-banking { border-top: 4px solid #1e40af; }
+    .category-advisor { border-top: 4px solid #047857; }
+    .category-fraud { border-top: 4px solid #b91c1c; }
+    .category-compliance { border-top: 4px solid #7e22ce; }
+    .category-wealth { border-top: 4px solid #c2410c; }
+    .category-governance { border-top: 4px solid #4338ca; }
+    .category-retail { border-top: 4px solid #0f766e; }
+    .category-risk { border-top: 4px solid #8c52ff; }
+    .category-collections { border-top: 4px solid #0891b2; }
+    .category-treasury { border-top: 4px solid #9f1239; }
+    .category-service { border-top: 4px solid #4d44b5; }
+    .category-energy { border-top: 4px solid #0c4a6e; }
+    
+    /* Footer */
+    .footer {
+      background: var(--primary-corporate);
+      color: rgba(255, 255, 255, 0.85);
+      text-align: center;
+      padding: 1.5rem;
+      margin-top: 2rem;
+      font-size: 0.92rem;
+    }
+    
+    .footer a {
+      color: var(--accent-corporate);
+      text-decoration: underline;
+    }
+    
+    .footer a:hover {
+      color: white;
+    }
+    
+    /* Responsive Adjustments */
+    @media (max-width: 992px) {
+      .offcanvas-end {
+        width: 280px;
+      }
+    }
+    
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 1.4rem;
+      }
+      
+      .tagline {
+        display: none;
+      }
+      
+      .card-icon {
+        width: 56px;
+        height: 56px;
+        font-size: 1.4rem;
+      }
+      
+      .card-title {
+        font-size: 1.2rem;
+      }
+      
+      .section-title {
+        font-size: 1.4rem;
+      }
+      
+      .btn-menu span {
+        display: none;
+      }
+      
+      .btn-menu i {
+        margin: 0;
+      }
+    }
+    
+    /* Accessibility Enhancements */
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+    
+    /* Status indicator in header */
+    .system-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(20, 185, 129, 0.15);
+      color: green;
+      padding: 0.35rem 0.85rem;
+      border-radius: 20px;
+      font-weight: 500;
+      font-size: 0.875rem;
+    }
+    
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #10b981;
+      border-radius: 50%;
+    }
+    
+    /* Header container adjustments */
+.header {
+  padding: 0.95rem 1.5rem; /* Slightly increased vertical padding */
+  align-items: center; /* Maintains vertical centering of action items */
+}
+
+/* Title group container */
+.header-title-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem; /* Precise spacing between title and tagline */
+  max-width: 65%; /* Prevents title group from compressing actions on narrow viewports */
+}
+
+/* Title styling */
+.header h1 {
+  margin: 0;
+  font-size: 1.65rem;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header h1 i {
+  font-size: 1.8rem;
+  color: var(--accent-corporate);
+}
+
+/* Professional tagline styling */
+.tagline {
+  font-size: 0.98rem;
+  font-weight: 400;
+  letter-spacing: 0.3px;
+  opacity: 0.92;
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0;
+  line-height: 1.4;
+  display: block; /* Removes inherited flex properties */
+}
+
+/* Responsive behavior */
+@media (max-width: 992px) {
+  .header-title-group {
+    max-width: 100%;
+    align-items: flex-start;
+  }
+  
+  .tagline {
+    font-size: 0.92rem;
+    opacity: 0.88;
+  }
+}
+
+@media (max-width: 768px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+  
+  .header-title-group {
+    width: 100%;
+    align-items: flex-start;
+  }
+  
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+    display: flex;
+  }
+  
+  .btn-menu span {
+    display: none;
+  }
+}
+    
+    /* ========== MOBILE RENDERING OPTIMIZATIONS ========== */
+
+/* 1. Global Box-Sizing & Font Smoothing */
+*, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+/* 2. High-DPI/Retina Image & Icon Clarity */
+img, svg, i[class*="fa-"] {
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+    transform: translateZ(0);
+    will-change: transform;
+}
+
+/* 3. GPU Acceleration for Animated/Interactive Elements */
+.stat-card, 
+.transaction-item, 
+.btn, 
+.tab, 
+.notification {
+    transform: translateZ(0);
+    will-change: transform;
+    backface-visibility: hidden;
+    perspective: 1000px;
+}
+
+/* 4. Touch Optimization - Prevent Blur on Tap */
+* {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+/* 5. Viewport-Responsive Typography */
+@media (max-width: 768px) {
+    body {
+        font-size: 16px; /* Prevents iOS zoom-on-input */
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+    
+    h1, .header-title-group h1 {
+        font-size: clamp(1.5rem, 4.5vw, 1.8rem);
+        line-height: 1.3;
+    }
+    
+    .stat-value {
+        font-size: clamp(1.75rem, 5vw, 2.25rem);
+    }
+    
+    .panel-title {
+        font-size: clamp(1.25rem, 4vw, 1.5rem);
+    }
+}
+
+/* 6. Optimized Shadows for Mobile Performance */
+@media (max-width: 768px) {
+    .stat-card, 
+    .panel, 
+    .auth-panel,
+    .security-notice {
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); /* Lighter shadow */
+    }
+    
+    .stat-card:hover,
+    .btn:hover {
+        transform: none; /* Disable hover lift on touch devices */
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+}
+
+/* 7. Chart & Canvas Rendering Clarity */
+.chart-container, 
+.chart-bar {
+    image-rendering: pixelated;
+    shape-rendering: crispEdges;
+}
+
+/* 8. Fix Blurry Borders on High-DPI Screens */
+.panel, 
+.form-group input, 
+.form-group select,
+.transaction-list {
+    border-width: 1px;
+    border-style: solid;
+}
+
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+    .panel, 
+    .form-group input, 
+    .form-group select {
+        border-width: 0.5px; /* Subpixel borders for Retina */
+    }
+}
+
+/* 9. Notification Animation Optimization */
+.notification {
+    will-change: transform;
+    transform: translate3d(400px, 0, 0); /* Use 3D transform for smoother animation */
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.notification.show {
+    transform: translate3d(0, 0, 0);
+}
+
+/* 10. Fix Header Icon Color Syntax Error */
+.header-title-group h1 i {
+    color: #60a5fa; /* Ensure valid hex */
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Fix invalid CSS in original: color: yellow(255, 255, 255, 0.85) */
+.header-environment {
+    color: rgba(255, 255, 255, 0.85); /* Corrected syntax */
+    font-size: 0.9rem;
+    margin-top: 4px;
+    letter-spacing: 0.3px;
+}
+
+/* Fix incomplete CSS variable in chart-container */
+.chart-container {
+    background: var(--neutral-dark, #1e293b); /* Fallback value added */
+    border-radius: 8px;
+    padding: 1rem;
+    border: 1px solid var(--fg-border);
+    position: relative;
+    height: 220px;
+    overflow: hidden; /* Prevent chart overflow blur */
+}
+    
+    /* Add to transaction-list for smooth mobile scrolling */
+.transaction-list {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+}
+    
+ 
+        /* Auth Panel */
+        .auth-panel {
+            background: green;
+            border-radius: var(--border-radius-card);
+            box-shadow: var(--card-shadow);
+            padding: 2rem;
+            text-align: center;
+            max-width: 500px;
+            margin: 2.5rem auto;
+            border-top: 4px solid var(--accent-corporate);
+        }
+        
+        .auth-panel h3 {
+            margin-bottom: 1.25rem;
+            color: var(--secondary-corporate);
+            font-size: 1.5rem;
+        }
+        
+        .auth-panel input {
+            width: 100%;
+            max-width: 300px;
+            margin: 0.75rem auto;
+            display: block;
+            padding: 0.75rem;
+            border: 1px solid var(--fg-border);
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+/* AI Security Warning */
+        .robo-security-warning {
+            background: #0f172a;
+            color: #39FF14;
+            border: 1px solid #39FF14;
+            border-radius: 8px;
+            padding: 1.25rem;
+            margin: 1.75rem 0;
+            font-family: 'Courier New', monospace;
+            box-shadow: 0 0 10px rgba(57, 255, 20, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .robo-security-warning::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(
+                rgba(57, 255, 20, 0.1) 0%,
+                rgba(57, 255, 20, 0.05) 50%,
+                rgba(57, 255, 20, 0.1) 100%
+            );
+            transform: rotate(30deg);
+            animation: scan 8s linear infinite;
+        }
+        
+        @keyframes scan {
+            0% { top: -50%; }
+            100% { top: 150%; }
+        }
+        
+        .robo-security-warning strong {
+            color: #39FF14;
+            text-shadow: 0 0 5px #39FF14;
+        }
+        
+        .robo-security-warning ul {
+            margin-top: 0.75rem;
+            padding-left: 1.5rem;
+        }
+        
+        .robo-security-warning li {
+            margin-bottom: 0.4rem;
+            line-height: 1.5;
+        }
+
+ /* Responsive Adjustments */
+        @media (max-width: 768px) {
+            .stats-bar {
+                grid-template-columns: 1fr;
+            }
+            
+            .header-title-group {
+                max-width: 100%;
+                margin-bottom: 0.75rem;
+            }
+            
+            .header-actions {
+                width: 100%;
+                justify-content: space-between;
+            }
+            
+            .user-info {
+                min-width: auto;
+                text-align: left;
+            }
+            
+            .panel {
+                padding: 1.25rem;
+            }
+            
+            .stat-value {
+                font-size: 1.85rem;
+            }
+            
+            .transaction-meta {
+                flex-direction: column;
+                gap: 0.25rem;
+                align-items: flex-start;
+            }
+            
+            .transaction-amount {
+                text-align: left;
+                margin-top: 0.5rem;
+            }
+        }
+        /* Auth Panel */
+        .auth-panel {
+            background: green;
+            border-radius: var(--border-radius-card);
+            box-shadow: var(--card-shadow);
+            padding: 2rem;
+            text-align: center;
+            max-width: 500px;
+            margin: 2.5rem auto;
+            border-top: 4px solid var(--accent-corporate);
+        }
+        
+        .auth-panel h3 {
+            margin-bottom: 1.25rem;
+            color: var(--secondary-corporate);
+            font-size: 1.5rem;
+        }
+        
+        .auth-panel input {
+            width: 100%;
+            max-width: 300px;
+            margin: 0.75rem auto;
+            display: block;
+            padding: 0.75rem;
+            border: 1px solid var(--fg-border);
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        
+        .default-password {
+            font-size: 0.85rem;
+            color: var(--fg-text-secondary);
+            margin-top: 0.75rem;
+            font-family: monospace;
+        }
+
+        /* Security Notice */
+        .security-notice {
+            background: black;
+            border-left: 4px solid var(--warning-corporate);
+            border-radius: 0 8px 8px 0;
+            padding: 1.25rem;
+            margin: 2rem 0;
+            box-shadow: var(--card-shadow);
+        }
+        
+        .security-notice strong {
+            color: var(--warning-corporate);
+        }
+        
+        .security-notice ul {
+            margin-top: 0.75rem;
+            padding-left: 1.5rem;
+            color: var(--fg-text-secondary);
+            font-size: 0.95rem;
+        }
+        
+        .security-notice li {
+            margin-bottom: 0.35rem;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 2.5rem 1.5rem;
+            color: var(--fg-text-secondary);
+        }
+        
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: block;
+            color: var(--neutral-dark);
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 1.5rem;
+            right: 1.5rem;
+            padding: 0.85rem 1.5rem;
+            border-radius: 8px;
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+            transform: translateX(400px);
+            transition: transform 0.3s ease-out;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 350px;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+        
+        .notification.success { background: var(--fg-success); }
+        .notification.error { background: var(--fg-danger); }
+        .notification.info { background: var(--accent-corporate); }
+        .notification.warning { background: var(--fg-medium-risk); }
+
+        /* Chart Container */
+        .chart-container {
+            height: 220px;
+            margin-top: 1.5rem;
+            position: relative;
+            background: var(--neutral-dark;
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid var(--fg-border);
+        }
+        
+        .chart-bar {
+            position: absolute;
+            bottom: 20px;
+            width: 60px;
+            background: linear-gradient(to top, var(--accent-corporate), #2563eb);
+            border-radius: 4px 4px 0 0;
+            transition: height 0.5s ease;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 8px;
+            color: white;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .chart-label {
+            position: absolute;
+            bottom: 5px;
+            width: 60px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--fg-text-secondary);
+            font-weight: 500;
+        }
+        /* Main Content Layout */
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.75rem;
+            margin-bottom: 2.5rem;
+        }
+        
+        @media (max-width: 992px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .panel {
+            background: var(--fg-panel-bg);
+            border-radius: var(--border-radius-card);
+            box-shadow: var(--card-shadow);
+            padding: 1.75rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--fg-border);
+        }
+        
+        .panel-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--secondary-corporate);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-actions {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--fg-text-primary);
+        }
+        
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid var(--fg-border);
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent-corporate);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+
+        /* Transaction List */
+        .transaction-list {
+            max-height: 420px;
+            overflow-y: auto;
+            border: 1px solid var(--fg-border);
+            border-radius: 8px;
+            margin-top: 0.5rem;
+        }
+        
+        .transaction-item {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--fg-border);
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .transaction-item:last-child {
+            border-bottom: none;
+        }
+        
+        .transaction-item:hover {
+            background: var(--neutral-light);
+        }
+        
+        .transaction-item.flagged {
+            background: #fff8e6;
+            border-left: 3px solid var(--fg-medium-risk);
+        }
+        
+        .transaction-item.blocked {
+            background: #fff1f1;
+            border-left: 3px solid var(--fg-high-risk);
+        }
+        
+        .transaction-item.approved {
+            background: #f0fdf4;
+            border-left: 3px solid var(--fg-low-risk);
+        }
+        
+        .transaction-main {
+            flex: 1;
+        }
+        
+        .transaction-merchant {
+            font-weight: 600;
+            color: var(--fg-text-primary);
+            margin-bottom: 0.25rem;
+        }
+        
+        .transaction-meta {
+            display: flex;
+            gap: 1.25rem;
+            font-size: 0.875rem;
+            color: var(--fg-text-secondary);
+        }
+        
+        .transaction-amount {
+            font-weight: 700;
+            font-size: 1.25rem;
+            min-width: 100px;
+            text-align: right;
+        }
+        
+        .flagged .transaction-amount { color: var(--fg-medium-risk); }
+        .blocked .transaction-amount { color: var(--fg-high-risk); }
+        .approved .transaction-amount { color: var(--fg-low-risk); }
+
+        /* Case Details */
+        .case-details {
+            background: var(--neutral-light);
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+            border-left: 3px solid var(--accent-corporate);
+        }
+        
+        .case-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.65rem 0;
+            border-bottom: 1px solid var(--fg-border);
+        }
+        
+        .case-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+        
+        .case-label {
+            font-weight: 600;
+            color: var(--fg-text-secondary);
+        }
+        
+        .case-value {
+            color: var(--fg-text-primary);
+            font-weight: 500;
+        }
+        
+        .risk-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .risk-high { background: #fee2e2; color: var(--fg-high-risk); }
+        .risk-medium { background: #ffedd5; color: var(--fg-medium-risk); }
+        .risk-low { background: #dcfce7; color: var(--fg-low-risk); }
+        
+        .flag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        
+        .flag-tag {
+            background: var(--neutral-light);
+            color: var(--secondary-corporate);
+            padding: 0.2rem 0.6rem;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            border: 1px solid var(--neutral-mid);
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.25rem;
+            border-bottom: 2px solid var(--fg-border);
+            padding-bottom: 0.5rem;
+        }
+        
+        .tab {
+            padding: 0.5rem 1.25rem;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            font-weight: 500;
+            color: var(--fg-text-secondary);
+            transition: color 0.2s;
+        }
+        
+        .tab:hover {
+            color: var(--accent-corporate);
+        }
+        
+        .tab.active {
+            border-bottom-color: var(--accent-corporate);
+            color: var(--accent-corporate);
+            font-weight: 600;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 0.65rem 1.25rem;
+            border: none;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition-ease);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.95rem;
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .btn-primary {
+            background: var(--accent-corporate);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+        
+        .btn-success {
+            background: var(--fg-success);
+            color: white;
+        }
+        
+        .btn-success:hover:not(:disabled) {
+            background: #0c6644;
+            transform: translateY(-1px);
+        }
+        
+        .btn-danger {
+            background: var(--fg-danger);
+            color: white;
+        }
+        
+        .btn-danger:hover:not(:disabled) {
+            background: #b91c1c;
+            transform: translateY(-1px);
+        }
+        
+        .btn-warning {
+            background: var(--fg-medium-risk);
+            color: white;
+        }
+        
+        .btn-warning:hover:not(:disabled) {
+            background: #9a341e;
+            transform: translateY(-1px);
+        }
+        
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--accent-corporate);
+            color: var(--accent-corporate);
+        }
+        
+        .btn-outline:hover:not(:disabled) {
+            background: rgba(59, 130, 246, 0.08);
+        }
+ 
+  /* HEADER CONTAINER */
+…        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    /* Base Font Setup */
+    body {
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #f4f7f6; /* Light grey background for contrast */
+    }
+
+    /* HEADER CONTAINER */
+…        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+  /* Icon Color - Bright Tech Blue */
+    .header-title-group h1 i {
+        color: #60a5fa; 
+    }
+
+…        font-size: 0.875rem;
+        background: rgba(255, 255, 255, 0.1);
+        padding: 6px 12px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .status-dot {
+        height: 8px;
+        width: 8px;
+…        margin-top: 2px;
+    }
+
+        /* Header Adjustments */
+        .header {
+            min-height: 80px;
+            padding: 0.75rem 1.5rem;
+        }
+        
+        .header-title-group {
+            max-width: 70%;
+        }
+        
+        .header-title-group h1 {
+            font-size: 1.8rem;
+            gap: 12px;
+        }
+        
+        .header-title-group h1 i {
+            font-size: 2rem;
+        }
+        
+        .tagline {
+            font-size: 1.05rem;
+            opacity: 1;
+            letter-spacing: 0.5px;
+            margin-top: 3px;
+        }
+        
+        .user-info {
+            text-align: right;
+            min-width: 200px;
+        }
+        
+        #currentUser {
+            font-weight: 600;
+            color: white;
+            font-size: 1.05rem;
+        }
+        
+        .header-environment {
+            color: yellow(255, 255, 255, 0.85);
+            font-size: 0.9rem;
+            margin-top: 4px;
+            letter-spacing: 0.3px;
+        }
+
+        /* Application Container */
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+        
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin: 2rem 0 1.75rem;
+        }
+        
+        .stat-card {
+            background: var(--fg-panel-bg);
+            border-radius: var(--border-radius-card);
+            box-shadow: var(--card-shadow);
+            padding: 1.75rem;
+            text-align: center;
+            border-top: 4px solid var(--neutral-mid);
+            transition: var(--transition-ease);
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--card-shadow-hover);
+        }
+        
+        .stat-card.high { border-top-color: var(--fg-high-risk); }
+        .stat-card.medium { border-top-color: var(--fg-medium-risk); }
+        .stat-card.low { border-top-color: var(--fg-low-risk); }
+        
+        .stat-label {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--fg-text-primary);
+            margin-bottom: 0.75rem;
+            display: block;
+        }
+        
+        .stat-value {
+            font-size: 2.25rem;
+            font-weight: 700;
+            margin: 0.5rem 0;
+        }
+        
+        .high-value { color: var(--fg-high-risk); }
+        .medium-value { color: var(--fg-medium-risk); }
+        .low-value { color: var(--fg-low-risk); }
+        
+        .stat-desc {
+            color: var(--fg-text-secondary);
+            font-size: 0.95rem;
+        }
+           
+ 
+     body {
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #f4f7f6; /* Light grey background for contrast */
+    }
+ 
+
+</style>
+
+
+</head>
+<body>
+    <!-- HEADER -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management System</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>With Fraud Agent 1</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Not Logged In</div>
+                <div class="header-environment">Environment: Static Hosting</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <div class="auth-panel" id="authPanel">
+            <h3><i class="fas fa-user-shield"></i> Admin Access Required</h3>
+            <input type="password" id="adminPass" placeholder="Enter admin password" onkeypress="if(event.key==='Enter') login()">
+            <button class="btn btn-primary" onclick="login()">
+                <i class="fas fa-sign-in-alt"></i> Login
+            </button>
+            <p class="default-password">Default password: <code></code> (change in production!)</p>
+        </div>
+
+        <div id="appContent" style="display:none">
+            <div class="robo-security-warning">
+                <strong>🤖 Fraud Robo Agent Alert:</strong> Thank you for using FraudGuard Pro.   This page is just a glimpe of what to expect. 
+                <ul>
+                    <li>This is for demo purposes only.</li>
+                    <li>FraudGuard Pro can be tailored-fit to any organization's processeses and looks.</li>
+                    <li>Being AI-powered, FraudGuard Pro agents are available.</li>
+                </ul>
+            </div>
+            <a href="dashboard.php">  <p style="font-size:.8rem;color:#666;margin-top:10px"> </p>
+  <button>>>> Go to Dashboard </button>
+</a>
+            <div class="stats-bar">
+                <div class="stat-card high">
+                    <div class="stat-label">High Risk Cases</div>
+                    <div class="stat-value high-value" id="highRiskCount">0</div>
+                    <div class="stat-desc">Requires Immediate Review</div>
+                </div>
+                <div class="stat-card medium">
+                    <div class="stat-label">Flagged Transactions</div>
+                    <div class="stat-value medium-value" id="flaggedCount">0</div>
+                    <div class="stat-desc">Under Investigation</div>
+                </div>
+                <div class="stat-card low">
+                    <div class="stat-label">Approved Transactions</div>
+                    <div class="stat-value low-value" id="approvedCount">0</div>
+                    <div class="stat-desc">Low Risk Activity</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Transactions</div>
+                    <div class="stat-value" id="totalCount">0</div>
+                    <div class="stat-desc">Persistent Storage: localStorage</div>
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-plus-circle"></i> New Transaction</div>
+                        <button class="btn btn-primary" onclick="showTransactionForm()">
+                            <i class="fas fa-plus"></i> Add Transaction
+                        </button>
+                    </div>
+
+                    <div id="transactionForm" style="display:none">
+                        <div class="form-group">
+                            <label for="txId">Transaction ID</label>
+                            <input type="text" id="txId" placeholder="TXN-XXXXX" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="userId">User ID</label>
+                            <input type="text" id="userId" placeholder="USER-XXXXX" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="amount">Amount (USD)</label>
+                            <input type="number" id="amount" placeholder="0.00" step="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="merchant">Merchant</label>
+                            <input type="text" id="merchant" placeholder="Amazon, eBay, etc." required>
+                        </div>
+                        <div class="form-group">
+                            <label for="ipAddress">IP Address</label>
+                            <input type="text" id="ipAddress" placeholder="192.168.1.1" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="country">Location (Country)</label>
+                            <select id="country">
+                                <option value="US">United States</option>
+                                <option value="CA">Canada</option>
+                                <option value="UK">United Kingdom</option>
+                                <option value="AU">Australia</option>
+                                <option value="DE">Germany</option>
+                                <option value="FR">France</option>
+                                <option value="JP">Japan</option>
+                                <option value="CN">China</option>
+                                <option value="RU">Russia</option>
+                                <option value="BR">Brazil</option>
+                                <option value="NG">Nigeria</option>
+                                <option value="TH">Thailand</option>
+                                <option value="PH">Philippines</option>
+                            </select>
+                        </div>
+                        <div style="display:flex;gap:10px;margin-top:1.25rem">
+                            <button class="btn btn-primary" onclick="submitTransaction()">
+                                <i class="fas fa-paper-plane"></i> Submit for Review
+                            </button>
+                            <button class="btn btn-outline" onclick="hideTransactionForm()">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
+                        </div>
+                    </div>
+
+   
+
+
+
+         <div class="panel-header" style="margin-top:1.75rem">
+                        <div class="panel-title"><i class="fas fa-chart-bar"></i> Risk Distribution</div>
+                    </div>
+                    <div class="chart-container" id="riskChart">
+                        <div class="chart-bar" style="height:5px;left:5px"></div>
+                        <div class="chart-label" style="left:30px">High</div>
+                        <div class="chart-bar" style="height:85px;left:12px;background:linear-gradient(to top, #f59e0b, #d97706)"></div>
+                        <div class="chart-label" style="left:120px"></div>
+                        <div class="chart-bar" style="height:150px;left:210px;background:linear-gradient(to top, #10b981, #047857)">50</div>
+                        <div class="chart-label" style="left:210px">Low</div>
+                    </div>
+                </div>
+
+
+
+
+
+
+
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-tasks"></i> Active Cases</div>
+                        <div class="tabs">
+                            <div class="tab active" onclick="switchTab('all')">All</div>
+                            <div class="tab" onclick="switchTab('flagged')">Flagged</div>
+                            <div class="tab" onclick="switchTab('blocked')">Blocked</div>
+                            <div class="tab" onclick="switchTab('approved')">Approved</div>
+                        </div>
+                    </div>
+
+                    <div class="transaction-list" id="transactionList">
+                        <div class="empty-state">
+                            <div>📭</div>
+                            <p>No transactions yet</p>
+                            <p style="margin-top:10px;font-size:.9rem;color:#999">Add a new transaction to get started</p>
+                        </div>
+                    </div>
+
+                    <div id="caseDetails" style="display:none" class="case-details">
+                        <div class="case-row">
+                            <span class="case-label">Transaction ID:</span>
+                            <span class="case-value" id="detailTxId">-</span>
+                        </div>
+                        <div class="case-row">
+                            <span class="case-label">Risk Score:</span>
+                            <span class="case-value">
+                                <span class="risk-badge risk-high" id="detailRiskScore">-</span>
+                            </span>
+                        </div>
+                        <div class="case-row">
+                            <span class="case-label">Status:</span>
+                            <span class="case-value" id="detailStatus">-</span>
+                        </div>
+                        <div class="case-row">
+                            <span class="case-label">Amount:</span>
+                            <span class="case-value" id="detailAmount">-</span>
+                        </div>
+                        <div class="case-row">
+                            <span class="case-label">Merchant:</span>
+                            <span class="case-value" id="detailMerchant">-</span>
+                        </div>
+                        <div class="case-row">
+                            <span class="case-label">Flags Triggered:</span>
+                            <div class="flag-list" id="detailFlags"></div>
+                        </div>
+                        <div style="margin-top:1.5rem;display:flex;gap:0.75rem;flex-wrap:wrap">
+                            <button class="btn btn-success" onclick="approveCase()">
+                                <i class="fas fa-check"></i> Approve
+                            </button>
+                            <button class="btn btn-danger" onclick="blockCase()">
+                                <i class="fas fa-ban"></i> Block
+                            </button>
+                            <button class="btn btn-warning" onclick="markFalsePositive()">
+                                <i class="fas fa-exclamation-triangle"></i> False Positive
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <a href="dashboard.php">
+  <button>For Details, Go to Dashboard </button>
+</a>
+
+            <div class="security-notice">
+                <strong>⚠️ DEMO MODE:</strong> This is a client-side demonstration. For production deployment:
+                <ul>
+                    <li>Add password protection via "Password Protect Directories" in cPanel</li>
+                    <li>Integrate with backend API (Node.js/PHP) for real-time fraud detection</li>
+                    <li>Implement server-side storage instead of browser localStorage</li>
+                    <li>This notice will be removed in production environment</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <!-- Corporate Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v2.1 | <a href="#">Compliance Documentation</a> | <a href="#">System Status</a></p>
+            <p class="mt-1">All systems operate under ISO/IEC 27001:2022 and GDPR frameworks. Unauthorized access prohibited.</p>
+        </div>
+    </footer>
+
+    <script>
+        // ======================
+        // PERSISTENT STORAGE LAYER (Works on cPanel)
+        // ======================
+        class StorageService {
+            static KEY = 'fraud_system_data_v3';
+            
+            static load() {
+                try {
+                    const data = localStorage.getItem(this.KEY);
+                    return data ? JSON.parse(data) : { transactions: [], cases: [] };
+                } catch (e) {
+                    console.error('Storage load error:', e);
+                    return { transactions: [], cases: [] };
+                }
+            }
+            
+            static save(data) {
+                try {
+                    localStorage.setItem(this.KEY, JSON.stringify(data));
+                    return true;
+                } catch (e) {
+                    console.error('Storage save error:', e);
+                    this.showStorageError();
+                    return false;
+                }
+            }
+            
+            static showStorageError() {
+                alert('⚠️ Browser storage full or disabled!\n\nData will be lost when you close this tab.\n\nFix: Clear browser cache or enable localStorage in settings.');
+            }
+        }
+
+        // ======================
+        // FRAUD ENGINE (TypeScript-style)
+        // ======================
+        class FraudManagementSystem {
+            constructor() {
+                this.loadData();
+                this.rules = [
+                    this.highValueRule.bind(this),
+                    this.velocityRule.bind(this),
+                    this.locationAnomalyRule.bind(this),
+                    this.suspiciousMerchantRule.bind(this)
+                ];
+            }
+            
+            loadData() {
+                const data = StorageService.load();
+                this.transactions = data.transactions || [];
+                this.cases = data.cases || [];
+            }
+            
+            saveData() {
+                StorageService.save({
+                    transactions: this.transactions,
+                    cases: this.cases
+                });
+            }
+            
+            highValueRule(tx) {
+                if (tx.amount > 5000) {
+                    return {
+                        triggered: true,
+                        name: 'HIGH_VALUE',
+                        severity: tx.amount > 20000 ? 'HIGH' : 'MEDIUM'
+                    };
+                }
+                return { triggered: false };
+            }
+            
+            velocityRule(tx) {
+                const recent = this.transactions.filter(t => 
+                    t.userId === tx.userId && 
+                    Date.now() - t.timestamp < 3600000
+                );
+                if (recent.length > 5) {
+                    return {
+                        triggered: true,
+                        name: 'VELOCITY_CHECK',
+                        severity: recent.length > 10 ? 'HIGH' : 'MEDIUM'
+                    };
+                }
+                return { triggered: false };
+            }
+            
+            locationAnomalyRule(tx) {
+                const highRisk = ['RU', 'CN', 'BR', 'KP', 'SY', 'NG'];
+                if (highRisk.includes(tx.country)) {
+                    return {
+                        triggered: true,
+                        name: 'LOCATION_ANOMALY',
+                        severity: 'HIGH'
+                    };
+                }
+                return { triggered: false };
+            }
+            
+            suspiciousMerchantRule(tx) {
+                const suspicious = ['unknown_store', 'suspicious_vendor', 'darkweb_market'];
+                if (suspicious.includes(tx.merchant.toLowerCase())) {
+                    return {
+                        triggered: true,
+                        name: 'SUSPICIOUS_MERCHANT',
+                        severity: 'MEDIUM'
+                    };
+                }
+                return { triggered: false };
+            }
+            
+            evaluateTransaction(tx) {
+                const results = this.rules.map(r => r(tx)).filter(r => r.triggered);
+                const riskScore = this.calculateRiskScore(results);
+                
+                return {
+                    transactionId: tx.id,
+                    riskScore,
+                    flags: results.map(r => r.name),
+                    severity: this.getSeverity(riskScore),
+                    status: riskScore > 70 ? 'FLAGGED' : 'APPROVED',
+                    createdAt: new Date().toISOString(),
+                    reviewedBy: null
+                };
+            }
+            
+            calculateRiskScore(results) {
+                const weights = { LOW: 10, MEDIUM: 30, HIGH: 50 };
+                return Math.min(results.reduce((sum, r) => sum + weights[r.severity], 0), 100);
+            }
+            
+            getSeverity(score) {
+                return score >= 70 ? 'HIGH' : score >= 40 ? 'MEDIUM' : 'LOW';
+            }
+            
+            addTransaction(tx) {
+                this.transactions.push(tx);
+                const fraudCase = this.evaluateTransaction(tx);
+                this.cases.push(fraudCase);
+                this.saveData();
+                return fraudCase;
+            }
+            
+            updateCaseStatus(txId, status, reviewer = 'admin') {
+                const c = this.cases.find(c => c.transactionId === txId);
+                if (c) {
+                    c.status = status;
+                    c.reviewedBy = reviewer;
+                    c.reviewedAt = new Date().toISOString();
+                    this.saveData();
+                    return true;
+                }
+                return false;
+            }
+            
+            getStats() {
+                return {
+                    highRisk: this.cases.filter(c => c.riskScore >= 70).length,
+                    flagged: this.cases.filter(c => c.status === 'FLAGGED').length,
+                    approved: this.cases.filter(c => c.status === 'APPROVED').length,
+                    blocked: this.cases.filter(c => c.status === 'BLOCKED').length,
+                    total: this.cases.length
+                };
+            }
+            
+            getCases(filter = 'all') {
+                if (filter === 'all') return this.cases;
+                if (filter === 'flagged') return this.cases.filter(c => c.status === 'FLAGGED');
+                if (filter === 'blocked') return this.cases.filter(c => c.status === 'BLOCKED');
+                if (filter === 'approved') return this.cases.filter(c => c.status === 'APPROVED');
+                return this.cases;
+            }
+            
+            getTransaction(txId) {
+                return this.transactions.find(t => t.id === txId);
+            }
+        }
+
+        // ======================
+        // UI CONTROLLER
+        // ======================
+        const fraudSystem = new FraudManagementSystem();
+        let selectedCase = null;
+        let currentUser = null;
+        const ADMIN_PASSWORD = 'fraudadmin'; // CHANGE THIS IN PRODUCTION!
+
+        // Authentication
+        function login() {
+            const pass = document.getElementById('adminPass').value;
+            if (pass === ADMIN_PASSWORD) {
+                currentUser = 'admin';
+                document.getElementById('currentUser').textContent = 'Admin User';
+                document.getElementById('authPanel').style.display = 'none';
+                document.getElementById('appContent').style.display = 'block';
+                renderTransactions();
+                updateStats();
+                renderChart();
+                showNotification('Login successful! Welcome to FraudGuard Pro', 'success');
+                
+                // Auto-logout after 30 minutes for security
+                setTimeout(() => {
+                    logout();
+                    showNotification('Auto-logged out for security', 'info');
+                }, 30 * 60 * 1000);
+            } else {
+                showNotification('Invalid password. Please try again.', 'error');
+                document.getElementById('adminPass').value = '';
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('currentUser').textContent = 'Not Logged In';
+            document.getElementById('appContent').style.display = 'none';
+            document.getElementById('authPanel').style.display = 'block';
+            document.getElementById('adminPass').value = '';
+        }
+
+        // Transaction UI
+        function showTransactionForm() {
+            if (!currentUser) return showNotification('Please login first', 'warning');
+            document.getElementById('transactionForm').style.display = 'block';
+            document.getElementById('txId').value = 'TXN-' + Date.now().toString(36).substr(-6).toUpperCase();
+        }
+
+        function hideTransactionForm() {
+            document.getElementById('transactionForm').style.display = 'none';
+        }
+
+        function submitTransaction() {
+            const tx = {
+                id: document.getElementById('txId').value,
+                userId: document.getElementById('userId').value.trim(),
+                amount: parseFloat(document.getElementById('amount').value),
+                merchant: document.getElementById('merchant').value.trim(),
+                ipAddress: document.getElementById('ipAddress').value.trim(),
+                country: document.getElementById('country').value,
+                timestamp: Date.now()
+            };
+
+            if (!tx.userId || isNaN(tx.amount) || !tx.merchant) {
+                return showNotification('Please fill all required fields', 'error');
+            }
+
+            fraudSystem.addTransaction(tx);
+            renderTransactions();
+            updateStats();
+            renderChart();
+            hideTransactionForm();
+            showNotification(`Transaction ${tx.id} processed! Risk Score: ${fraudSystem.cases.slice(-1)[0].riskScore}`, 'success');
+        }
+
+        // Case Management
+        function renderTransactions(filter = 'all') {
+            const cases = fraudSystem.getCases(filter);
+            const listEl = document.getElementById('transactionList');
+            
+            if (cases.length === 0) {
+                listEl.innerHTML = `<div class="empty-state">
+                    <div>📭</div>
+                    <p>No ${filter === 'all' ? 'transactions' : filter + ' cases'} found</p>
+                    ${filter === 'all' ? '<p style="margin-top:10px;font-size:.9rem;color:#999">Add a new transaction to get started</p>' : ''}
+                </div>`;
+                document.getElementById('caseDetails').style.display = 'none';
+                return;
+            }
+
+            listEl.innerHTML = cases.map(c => {
+                const tx = fraudSystem.getTransaction(c.transactionId);
+                const riskClass = c.riskScore >= 70 ? 'high' : c.riskScore >= 40 ? 'medium' : 'low';
+                const statusClass = c.status.toLowerCase();
+                
+                return `<div class="transaction-item ${statusClass}" onclick="selectCase('${c.transactionId}')">
+                    <div class="transaction-main">
+                        <div class="transaction-merchant">${tx.merchant}</div>
+                        <div class="transaction-meta">
+                            <span>ID: ${tx.id}</span>
+                            <span>Risk: <span class="risk-badge risk-${riskClass}">${c.riskScore}</span></span>
+                            <span>${new Date(tx.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                    </div>
+                    <div class="transaction-amount">$${tx.amount.toFixed(2)}</div>
+                </div>`;
+            }).join('');
+        }
+
+        function selectCase(txId) {
+            if (!currentUser) return showNotification('Please login first', 'warning');
+            
+            selectedCase = fraudSystem.cases.find(c => c.transactionId === txId);
+            const tx = fraudSystem.getTransaction(txId);
+            
+            if (selectedCase && tx) {
+                document.getElementById('detailTxId').textContent = tx.id;
+                document.getElementById('detailRiskScore').textContent = selectedCase.riskScore;
+                document.getElementById('detailRiskScore').className = 
+                    `risk-badge risk-${selectedCase.riskScore >= 70 ? 'high' : selectedCase.riskScore >= 40 ? 'medium' : 'low'}`;
+                document.getElementById('detailStatus').textContent = selectedCase.status;
+                document.getElementById('detailAmount').textContent = `$${tx.amount.toFixed(2)}`;
+                document.getElementById('detailMerchant').textContent = tx.merchant;
+                
+                const flagsEl = document.getElementById('detailFlags');
+                flagsEl.innerHTML = selectedCase.flags.length > 0 
+                    ? selectedCase.flags.map(f => `<span class="flag-tag">${f}</span>`).join('')
+                    : '<span class="flag-tag">None</span>';
+                
+                document.getElementById('caseDetails').style.display = 'block';
+            }
+        }
+
+        function approveCase() {
+            if (!selectedCase) return;
+            fraudSystem.updateCaseStatus(selectedCase.transactionId, 'APPROVED', currentUser);
+            showNotification('✅ Transaction approved successfully', 'success');
+            renderTransactions(document.querySelector('.tab.active').textContent.toLowerCase());
+            updateStats();
+            document.getElementById('caseDetails').style.display = 'none';
+        }
+
+        function blockCase() {
+            if (!selectedCase) return;
+            fraudSystem.updateCaseStatus(selectedCase.transactionId, 'BLOCKED', currentUser);
+            showNotification('🚫 Transaction blocked successfully', 'error');
+            renderTransactions(document.querySelector('.tab.active').textContent.toLowerCase());
+            updateStats();
+            document.getElementById('caseDetails').style.display = 'none';
+        }
+
+        function markFalsePositive() {
+            if (!selectedCase) return;
+            fraudSystem.updateCaseStatus(selectedCase.transactionId, 'FALSE_POSITIVE', currentUser);
+            showNotification('ℹ️ Marked as false positive', 'info');
+            renderTransactions(document.querySelector('.tab.active').textContent.toLowerCase());
+            updateStats();
+            document.getElementById('caseDetails').style.display = 'none';
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            renderTransactions(tabName);
+            if (tabName !== 'all') {
+                document.getElementById('caseDetails').style.display = 'none';
+            }
+        }
+
+        function updateStats() {
+            const stats = fraudSystem.getStats();
+            document.getElementById('highRiskCount').textContent = stats.highRisk;
+            document.getElementById('flaggedCount').textContent = stats.flagged;
+            document.getElementById('approvedCount').textContent = stats.approved;
+            document.getElementById('totalCount').textContent = stats.total;
+        }
+
+        function renderChart() {
+            const container = document.getElementById('riskChart');
+            container.innerHTML = '';
+            
+            const cases = fraudSystem.cases;
+            if (cases.length === 0) {
+                container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#666">No data available</div>';
+                return;
+            }
+            
+            const high = cases.filter(c => c.riskScore >= 70).length;
+            const medium = cases.filter(c => c.riskScore >= 40 && c.riskScore < 70).length;
+            const low = cases.filter(c => c.riskScore < 40).length;
+            const maxVal = Math.max(high, medium, low, 1);
+            const maxHeight = 160;
+            
+            [
+                { label: 'High Risk', value: high, color: '#ef4444', pos: 0 },
+                { label: '__Medium Risk', value: medium, color: '#f59e0b', pos: 1 },
+                { label: 'Low Risk', value: low, color: '#10b981', pos: 2 }
+            ].forEach(bar => {
+                const height = (bar.value / maxVal) * maxHeight;
+                container.innerHTML += `
+                    <div class="chart-bar" style="height:${height}px;left:${bar.pos * 90 + 40}px;background:linear-gradient(to top, ${bar.color}, ${bar.color}cc)">${bar.value}</div>
+                    <div class="chart-label" style="left:${bar.pos * 90 + 40}px">${bar.label}</div>
+                `;
+            });
+        }
+
+        function showNotification(msg, type) {
+            const n = document.getElementById('notification');
+            n.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-triangle' : type === 'warning' ? 'exclamation' : 'info-circle'}"></i> ${msg}`;
+            n.className = `notification ${type} show`;
+            setTimeout(() => n.classList.remove('show'), 3500);
+        }
+
+        // Load saved data on startup
+        window.addEventListener('load', () => {
+            // Initialize with sample data if none exists
+            if (fraudSystem.cases.length === 0) {
+                // Add sample transactions
+                const sampleTxs = [
+                    {id: 'TXN-A1B2C3', userId: 'USER-789', amount: 25000, merchant: 'Luxury Watch Store', ipAddress: '192.168.1.105', country: 'NG', timestamp: Date.now() - 86400000},
+                    {id: 'TXN-D4E5F6', userId: 'USER-456', amount: 150, merchant: 'Grocery Store', ipAddress: '192.168.1.45', country: 'PH', timestamp: Date.now() - 7200000},
+                    {id: 'TXN-G7H8I9', userId: 'USER-123', amount: 8500, merchant: 'Jewelry Store', ipAddress: '192.168.1.78', country: 'TH', timestamp: Date.now() - 3600000}
+                ];
+                
+                sampleTxs.forEach(tx => {
+                    fraudSystem.addTransaction(tx);
+                });
+            }
+            
+            updateStats();
+            renderChart();
+            
+            // Show storage status
+            try {
+                localStorage.setItem('test', 'ok');
+                localStorage.removeItem('test');
+            } catch (e) {
+                StorageService.showStorageError();
+            }
+        });
+    </script>
+</body>
+</html>

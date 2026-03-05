@@ -1,0 +1,1013 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+    
+    <!-- ADVANCED TRANSACTION SEARCH PAGE -->
+<div id="page-advanced-search" class="page active">
+    <div class="page-header">
+        <h1 class="page-title"><i class="fas fa-search"></i> Advanced Transaction Search</h1>
+        <p class="page-subtitle">Powerful multi-criteria search engine for transaction investigation. Filter by amount, location, risk score, user behavior, and temporal patterns with precision.</p>
+    </div>
+    
+    <!-- Search Configuration Panel -->
+    <div class="panel">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-sliders-h"></i> Search Criteria</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline" id="resetSearch">
+                    <i class="fas fa-undo"></i> Reset
+                </button>
+                <button class="btn btn-sm btn-outline" id="saveSearch">
+                    <i class="fas fa-bookmark"></i> Save Search
+                </button>
+                <button class="btn btn-sm btn-primary" id="executeSearch">
+                    <i class="fas fa-search"></i> Search
+                </button>
+            </div>
+        </div>
+        
+        <!-- Basic Search Fields -->
+        <div class="content-grid">
+            <div>
+                <label class="form-label fw-bold">Transaction ID</label>
+                <input type="text" class="form-control" id="searchTxnId" placeholder="TXN-XXXXXX">
+                <small class="text-muted">Exact or partial match</small>
+            </div>
+            <div>
+                <label class="form-label fw-bold">User ID / Customer ID</label>
+                <input type="text" class="form-control" id="searchUserId" placeholder="USER-XXXXX">
+                <small class="text-muted">Account identifier</small>
+            </div>
+            <div>
+                <label class="form-label fw-bold">Date Range</label>
+                <div class="d-flex gap-2">
+                    <input type="date" class="form-control" id="dateFrom" value="2026-01-01">
+                    <input type="date" class="form-control" id="dateTo" value="2026-02-18">
+                </div>
+            </div>
+            <div>
+                <label class="form-label fw-bold">Amount Range (USD)</label>
+                <div class="d-flex gap-2">
+                    <input type="number" class="form-control" id="amountMin" placeholder="Min" min="0">
+                    <input type="number" class="form-control" id="amountMax" placeholder="Max" min="0">
+                </div>
+            </div>
+        </div>
+        
+        <!-- Advanced Filters -->
+        <div class="mt-4 pt-4 border-top">
+            <h6 class="fw-bold mb-3"><i class="fas fa-filter me-2"></i>Advanced Filters</h6>
+            <div class="content-grid">
+                <div>
+                    <label class="form-label fw-bold">Risk Score Range</label>
+                    <div class="d-flex gap-2">
+                        <input type="number" class="form-control" id="riskMin" placeholder="0" min="0" max="100">
+                        <input type="number" class="form-control" id="riskMax" placeholder="100" min="0" max="100">
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Country</label>
+                    <select class="form-select" id="filterCountry">
+                        <option value="all">All Countries</option>
+                        <option value="NG">Nigeria</option>
+                        <option value="TH">Thailand</option>
+                        <option value="PH">Philippines</option>
+                        <option value="VN">Vietnam</option>
+                        <option value="ID">Indonesia</option>
+                        <option value="MY">Malaysia</option>
+                        <option value="SG">Singapore</option>
+                        <option value="US">United States</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Merchant Category</label>
+                    <select class="form-select" id="filterMerchant">
+                        <option value="all">All Categories</option>
+                        <option value="electronics">Electronics</option>
+                        <option value="jewelry">Jewelry & Luxury</option>
+                        <option value="travel">Travel & Hospitality</option>
+                        <option value="gaming">Gaming & Entertainment</option>
+                        <option value="retail">General Retail</option>
+                        <option value="food">Food & Dining</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Transaction Status</label>
+                    <select class="form-select" id="filterStatus">
+                        <option value="all">All Statuses</option>
+                        <option value="approved">Approved</option>
+                        <option value="declined">Declined</option>
+                        <option value="pending">Pending Review</option>
+                        <option value="blocked">Blocked</option>
+                        <option value="refunded">Refunded</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Behavioral & Pattern Filters -->
+        <div class="mt-4 pt-4 border-top">
+            <h6 class="fw-bold mb-3"><i class="fas fa-brain me-2"></i>Behavioral & Pattern Filters</h6>
+            <div class="content-grid">
+                <div>
+                    <label class="form-label fw-bold">Device Type</label>
+                    <select class="form-select" id="filterDevice">
+                        <option value="all">All Devices</option>
+                        <option value="desktop">Desktop</option>
+                        <option value="mobile">Mobile</option>
+                        <option value="tablet">Tablet</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Payment Channel</label>
+                    <select class="form-select" id="filterChannel">
+                        <option value="all">All Channels</option>
+                        <option value="web">Web</option>
+                        <option value="mobile-app">Mobile App</option>
+                        <option value="api">API</option>
+                        <option value="pos">POS Terminal</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Time of Day</label>
+                    <select class="form-select" id="filterTime">
+                        <option value="all">All Times</option>
+                        <option value="business">Business Hours (6AM-6PM)</option>
+                        <option value="after-hours">After Hours (6PM-6AM)</option>
+                        <option value="weekend">Weekend Only</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Fraud Indicators</label>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="flagVelocity">
+                            <label class="form-check-label" for="flagVelocity">Velocity Alert</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="flagGeo">
+                            <label class="form-check-label" for="flagGeo">Geographic Anomaly</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="flagBehavior">
+                            <label class="form-check-label" for="flagBehavior">Behavioral Shift</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="flagDevice">
+                            <label class="form-check-label" for="flagDevice">New Device</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Search Operators -->
+        <div class="mt-4 pt-4 border-top">
+            <h6 class="fw-bold mb-3"><i class="fas fa-code me-2"></i>Search Operators</h6>
+            <div class="content-grid">
+                <div>
+                    <label class="form-label fw-bold">Match Type</label>
+                    <select class="form-select" id="matchType">
+                        <option value="all">Match ALL Criteria (AND)</option>
+                        <option value="any">Match ANY Criteria (OR)</option>
+                        <option value="exact">Exact Match Only</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Sort By</label>
+                    <select class="form-select" id="sortBy">
+                        <option value="date-desc">Date (Newest First)</option>
+                        <option value="date-asc">Date (Oldest First)</option>
+                        <option value="amount-desc">Amount (Highest First)</option>
+                        <option value="amount-asc">Amount (Lowest First)</option>
+                        <option value="risk-desc">Risk Score (Highest First)</option>
+                        <option value="risk-asc">Risk Score (Lowest First)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Results Per Page</label>
+                    <select class="form-select" id="resultsPerPage">
+                        <option value="10">10</option>
+                        <option value="25" selected>25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search Results Summary -->
+    <div class="content-grid mt-3">
+        <div class="panel text-center p-4 status-card">
+            <div class="display-4 fw-bold text-primary mb-2" id="searchResultCount">0</div>
+            <div class="fs-5 fw-bold">Transactions Found</div>
+            <div class="mt-2 text-muted small" id="searchTime">Search completed in 0.00s</div>
+        </div>
+        <div class="panel text-center p-4 status-card operational">
+            <div class="display-4 fw-bold text-success mb-2" id="totalAmount">$0</div>
+            <div class="fs-5 fw-bold">Total Value</div>
+            <div class="mt-2 text-muted small">Sum of matched transactions</div>
+        </div>
+        <div class="panel text-center p-4 status-card warning">
+            <div class="display-4 fw-bold text-warning mb-2" id="highRiskCount">0</div>
+            <div class="fs-5 fw-bold">High Risk (>75)</div>
+            <div class="mt-2 text-muted small">Transactions requiring review</div>
+        </div>
+        <div class="panel text-center p-4 status-card">
+            <div class="display-4 fw-bold text-info mb-2" id="flaggedCount">0</div>
+            <div class="fs-5 fw-bold">Flagged Cases</div>
+            <div class="mt-2 text-muted small">Linked to active investigations</div>
+        </div>
+    </div>
+
+    <!-- Search Results Table -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-list"></i> Search Results</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline" id="exportResults">
+                    <i class="fas fa-download"></i> Export CSV
+                </button>
+                <button class="btn btn-sm btn-outline" id="exportPDF">
+                    <i class="fas fa-file-pdf"></i> Export PDF
+                </button>
+                <button class="btn btn-sm btn-primary" id="bulkAction">
+                    <i class="fas fa-tasks"></i> Bulk Actions
+                </button>
+            </div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>
+                            <input type="checkbox" id="selectAll" class="form-check-input">
+                        </th>
+                        <th>Transaction ID</th>
+                        <th>Date/Time (UTC)</th>
+                        <th>User ID</th>
+                        <th>Amount</th>
+                        <th>Country</th>
+                        <th>Merchant</th>
+                        <th>Risk Score</th>
+                        <th>Status</th>
+                        <th>Flags</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="searchResultsTable">
+                    <!-- Results will be populated by TypeScript -->
+                    <tr>
+                        <td>
+                            <input type="checkbox" class="form-check-input row-select" data-txn="TXN-A7B9C2">
+                        </td>
+                        <td><strong>TXN-A7B9C2</strong></td>
+                        <td>2026-02-16 14:22:18</td>
+                        <td>USER-78901</td>
+                        <td>$24,500.00</td>
+                        <td>NG</td>
+                        <td>Luxury Watch Store</td>
+                        <td><span class="badge badge-critical">92</span></td>
+                        <td><span class="badge badge-warning">Pending</span></td>
+                        <td>
+                            <span class="badge badge-danger">Velocity</span>
+                            <span class="badge badge-warning">Geo</span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-A7B9C2">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-A7B9C2">
+                                <i class="fas fa-flag"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <input type="checkbox" class="form-check-input row-select" data-txn="TXN-D4E6F8">
+                        </td>
+                        <td><strong>TXN-D4E6F8</strong></td>
+                        <td>2026-02-16 13:45:09</td>
+                        <td>USER-45678</td>
+                        <td>$4,850.00</td>
+                        <td>TH</td>
+                        <td>Electronics Hub</td>
+                        <td><span class="badge badge-warning">68</span></td>
+                        <td><span class="badge badge-success">Approved</span></td>
+                        <td>
+                            <span class="badge badge-info">Behavior</span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-D4E6F8">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-D4E6F8">
+                                <i class="fas fa-flag"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <input type="checkbox" class="form-check-input row-select" data-txn="TXN-G1H3J5">
+                        </td>
+                        <td><strong>TXN-G1H3J5</strong></td>
+                        <td>2026-02-16 12:30:55</td>
+                        <td>USER-12345</td>
+                        <td>$127.85</td>
+                        <td>PH</td>
+                        <td>Shangri-La EDSA</td>
+                        <td><span class="badge badge-info">42</span></td>
+                        <td><span class="badge badge-success">Approved</span></td>
+                        <td>
+                            <span class="badge badge-success">Low Risk</span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-G1H3J5">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-G1H3J5">
+                                <i class="fas fa-flag"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <input type="checkbox" class="form-check-input row-select" data-txn="TXN-K7L9M2">
+                        </td>
+                        <td><strong>TXN-K7L9M2</strong></td>
+                        <td>2026-02-16 11:17:33</td>
+                        <td>USER-23456</td>
+                        <td>$349.99</td>
+                        <td>SG</td>
+                        <td>Online Gaming</td>
+                        <td><span class="badge badge-warning">71</span></td>
+                        <td><span class="badge badge-danger">Blocked</span></td>
+                        <td>
+                            <span class="badge badge-danger">Velocity</span>
+                            <span class="badge badge-danger">Device</span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-K7L9M2">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-K7L9M2">
+                                <i class="fas fa-flag"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <input type="checkbox" class="form-check-input row-select" data-txn="TXN-N4P6Q8">
+                        </td>
+                        <td><strong>TXN-N4P6Q8</strong></td>
+                        <td>2026-02-16 10:05:22</td>
+                        <td>USER-34567</td>
+                        <td>$42.50</td>
+                        <td>US</td>
+                        <td>Food & Dining</td>
+                        <td><span class="badge badge-success">18</span></td>
+                        <td><span class="badge badge-success">Approved</span></td>
+                        <td>
+                            <span class="badge badge-success">Low Risk</span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-N4P6Q8">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-txn="TXN-N4P6Q8">
+                                <i class="fas fa-flag"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+            <div class="text-muted">
+                <select class="form-select form-select-sm d-inline-block w-auto me-2" id="resultsPerPageSelect">
+                    <option>10 per page</option>
+                    <option selected>25 per page</option>
+                    <option>50 per page</option>
+                    <option>100 per page</option>
+                </select>
+                Showing 1-5 of 1,247 results
+            </div>
+            <div>
+                <button class="btn btn-sm btn-outline me-2" disabled>
+                    <i class="fas fa-chevron-left"></i> Previous
+                </button>
+                <button class="btn btn-sm btn-primary me-1">1</button>
+                <button class="btn btn-sm btn-outline me-1">2</button>
+                <button class="btn btn-sm btn-outline me-1">3</button>
+                <span class="me-2">...</span>
+                <button class="btn btn-sm btn-outline me-2">50</button>
+                <button class="btn btn-sm btn-outline">
+                    Next <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search Analytics & Insights -->
+    <div class="content-grid mt-3">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-chart-pie"></i> Result Distribution</div>
+            </div>
+            <div style="height: 250px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                <div class="text-center">
+                    <i class="fas fa-chart-pie" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                    <p class="mb-0">Transaction distribution by risk, status, and country</p>
+                    <small class="text-muted">Visual breakdown of search results</small>
+                </div>
+            </div>
+            <div class="mt-3 d-flex justify-content-around text-center small">
+                <div>
+                    <div class="fw-bold text-danger">127</div>
+                    <div class="text-muted">Critical Risk</div>
+                </div>
+                <div>
+                    <div class="fw-bold text-warning">342</div>
+                    <div class="text-muted">High Risk</div>
+                </div>
+                <div>
+                    <div class="fw-bold text-info">487</div>
+                    <div class="text-muted">Medium Risk</div>
+                </div>
+                <div>
+                    <div class="fw-bold text-success">291</div>
+                    <div class="text-muted">Low Risk</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-lightbulb"></i> Search Insights</div>
+            </div>
+            <div class="mt-3">
+                <div class="alert alert-info mb-3">
+                    <h6 class="fw-bold mb-2"><i class="fas fa-brain me-2"></i>AI-Powered Pattern Detection</h6>
+                    <p class="mb-0 small">Our AI engine has identified 3 potential fraud patterns within your search results that may warrant further investigation.</p>
+                </div>
+                <h6 class="fw-bold mb-3">Detected Patterns</h6>
+                <ul class="mb-4">
+                    <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Velocity Cluster:</strong> 12 transactions from same IP within 30 minutes</li>
+                    <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Geographic Anomaly:</strong> 8 transactions with impossible travel patterns</li>
+                    <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Merchant Concentration:</strong> 67% of high-risk transactions at single merchant category</li>
+                </ul>
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary">
+                        <i class="fas fa-search"></i> Run Deep Pattern Analysis
+                    </button>
+                    <button class="btn btn-outline">
+                        <i class="fas fa-file-export"></i> Export Insights Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Saved Searches & Search History -->
+    <div class="content-grid mt-3">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-bookmark"></i> Saved Searches</div>
+                <div class="panel-actions">
+                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#newSavedSearchModal">
+                        <i class="fas fa-plus"></i> New Saved Search
+                    </button>
+                </div>
+            </div>
+            <div class="mt-3">
+                <div class="border rounded p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fas fa-bolt text-warning me-2"></i>High-Risk Nigeria Transactions</h6>
+                        <div>
+                            <button class="btn btn-sm btn-outline me-1"><i class="fas fa-play"></i> Run</button>
+                            <button class="btn btn-sm btn-outline"><i class="fas fa-edit"></i></button>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-2">Country: NG | Amount: >$5,000 | Risk Score: >75</p>
+                    <small class="text-muted"><i class="fas fa-clock me-1"></i> Last run: 2 hours ago | 27 results</small>
+                </div>
+                <div class="border rounded p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fas fa-exclamation-triangle text-danger me-2"></i>After-Hours High Value</h6>
+                        <div>
+                            <button class="btn btn-sm btn-outline me-1"><i class="fas fa-play"></i> Run</button>
+                            <button class="btn btn-sm btn-outline"><i class="fas fa-edit"></i></button>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-2">Time: 10PM-6AM | Amount: >$10,000 | Status: All</p>
+                    <small class="text-muted"><i class="fas fa-clock me-1"></i> Last run: 1 day ago | 14 results</small>
+                </div>
+                <div class="border rounded p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fas fa-calendar-check text-info me-2"></i>Weekly Compliance Export</h6>
+                        <div>
+                            <button class="btn btn-sm btn-outline me-1"><i class="fas fa-play"></i> Run</button>
+                            <button class="btn btn-sm btn-outline"><i class="fas fa-edit"></i></button>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-2">All transactions for FFIEC/PCI DSS audit trail</p>
+                    <small class="text-muted"><i class="fas fa-clock me-1"></i> Scheduled: Every Monday 2AM UTC</small>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-history"></i> Recent Search History</div>
+                <div class="panel-actions">
+                    <button class="btn btn-sm btn-outline">
+                        <i class="fas fa-trash"></i> Clear History
+                    </button>
+                </div>
+            </div>
+            <div class="mt-3">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold small">Country: NG, Amount: >$5,000</div>
+                            <small class="text-muted">27 results | 2 hours ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline"><i class="fas fa-redo"></i></button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold small">Risk Score: >85, Status: Pending</div>
+                            <small class="text-muted">12 results | 5 hours ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline"><i class="fas fa-redo"></i></button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold small">User: USER-78901, Date: Last 30 days</div>
+                            <small class="text-muted">8 results | 1 day ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline"><i class="fas fa-redo"></i></button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold small">Merchant: Electronics, Country: TH</div>
+                            <small class="text-muted">43 results | 2 days ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline"><i class="fas fa-redo"></i></button>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold small">Amount: >$10,000, Time: After Hours</div>
+                            <small class="text-muted">14 results | 3 days ago</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline"><i class="fas fa-redo"></i></button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Actions Modal Placeholder -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-tasks"></i> Bulk Actions</div>
+        </div>
+        <div class="content-grid">
+            <div class="border rounded p-3">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-flag text-warning me-2"></i>Flag for Review</h6>
+                </div>
+                <p class="text-muted small mb-2">Mark selected transactions for analyst investigation</p>
+                <button class="btn btn-sm btn-warning w-100" id="bulkFlag">
+                    <i class="fas fa-flag"></i> Flag Selected (<span id="selectedCount">0</span>)
+                </button>
+            </div>
+            <div class="border rounded p-3">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-ban text-danger me-2"></i>Block Transactions</h6>
+                </div>
+                <p class="text-muted small mb-2">Prevent future transactions matching these criteria</p>
+                <button class="btn btn-sm btn-danger w-100" id="bulkBlock">
+                    <i class="fas fa-ban"></i> Block Selected
+                </button>
+            </div>
+            <div class="border rounded p-3">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-file-export text-info me-2"></i>Export Selection</h6>
+                </div>
+                <p class="text-muted small mb-2">Download selected transactions for external analysis</p>
+                <button class="btn btn-sm btn-info w-100" id="bulkExport">
+                    <i class="fas fa-download"></i> Export Selected
+                </button>
+            </div>
+            <div class="border rounded p-3">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-link text-primary me-2"></i>Link to Case</h6>
+                </div>
+                <p class="text-muted small mb-2">Associate selected transactions with existing investigation</p>
+                <button class="btn btn-sm btn-primary w-100" id="bulkLinkCase">
+                    <i class="fas fa-link"></i> Link to Case
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compliance & Audit Trail -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-shield-alt"></i> Search Audit Trail</div>
+        </div>
+        <div class="content-grid">
+            <div class="flex-fill">
+                <h6 class="fw-bold mb-3">Regulatory Compliance</h6>
+                <ul class="compliance-item">
+                    <li><i class="fas fa-check-circle text-success me-2"></i> FFIEC CAT - Search activity logging and retention</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> PCI DSS Requirement 10 - Audit trail for data access</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> GDPR Article 30 - Records of processing activities</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> SOX Section 404 - Internal controls documentation</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> Central Bank Circular 1112 (Philippines) - Transaction monitoring</li>
+                </ul>
+            </div>
+            <div class="text-center" style="min-width: 200px;">
+                <div class="mb-3">
+                    <span class="badge badge-success status-compliant fs-5">COMPLIANT</span>
+                </div>
+                <button class="btn btn-success w-100 mb-2">
+                    <i class="fas fa-file-pdf"></i> Generate Search Audit Report
+                </button>
+                <button class="btn btn-outline w-100">
+                    <i class="fas fa-certificate"></i> Verify Search Integrity
+                </button>
+            </div>
+        </div>
+        <div class="mt-4 pt-3 border-top">
+            <h6 class="fw-bold mb-3">Search Activity Summary (Last 30 Days)</h6>
+            <div class="content-grid">
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-primary">1,847</div>
+                    <small class="text-muted">Searches Executed</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-success">100%</div>
+                    <small class="text-muted">Search Logging Integrity</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-info">7 Years</div>
+                    <small class="text-muted">Retention Period</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-warning">0</div>
+                    <small class="text-muted">Unauthorized Searches</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    
+    
+    
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

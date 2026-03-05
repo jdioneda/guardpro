@@ -1,0 +1,827 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+    
+    <!-- ADVANCED TRANSACTION SEARCH PAGE -->
+
+    <!-- MAIN CONTENT AREA: RISK MODEL MONITORING DASHBOARD -->
+<main class="container-fluid py-4">
+    
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <nav aria-label="breadcrumb" class="mb-2">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Analytics</a></li>
+                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Model Operations</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Risk Model Monitoring</li>
+                </ol>
+            </nav>
+            <h2 class="fw-bold mb-1"><i class="fas fa-brain text-primary me-2"></i>Fraud Risk Model Monitoring</h2>
+            <p class="text-muted mb-0">Performance tracking, drift detection, and threshold calibration for production fraud models | Environment: Production</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-history me-1"></i> View Historical
+            </button>
+            <button class="btn btn-primary btn-sm">
+                <i class="fas fa-sync-alt me-1"></i> Refresh Metrics
+            </button>
+        </div>
+    </div>
+
+    <!-- Model Overview Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Active Models</p>
+                    <h3 class="fw-bold mb-0">2</h3>
+                    <small class="text-muted">Production-grade fraud detection</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Avg. Precision (30d)</p>
+                    <h3 class="fw-bold mb-0 text-success">92.3%</h3>
+                    <small class="text-muted">Weighted ensemble average</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Alerts Generated (24h)</p>
+                    <h3 class="fw-bold mb-0 text-warning">1,247</h3>
+                    <small class="text-muted">Across all model tiers</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Model Drift Status</p>
+                    <h3 class="fw-bold mb-0 text-success">Stable</h3>
+                    <small class="text-muted">No significant degradation detected</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODEL 1: TRANSACTION VELOCITY RISK MODEL -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h4 class="fw-bold mb-1"><i class="fas fa-tachometer-alt text-primary me-2"></i>Model 1: Transaction Velocity Risk Model</h4>
+                <small class="text-muted">Hybrid rule-based + gradient boosting classifier | v2.4.1 | Last retrained: 2026-02-10</small>
+            </div>
+            <div class="d-flex gap-2">
+                <span class="badge bg-success">● Operational</span>
+                <button class="btn btn-outline-secondary btn-sm">Configure</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                <!-- Performance Metrics -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Performance Metrics (Last 30 Days)</h6>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Precision</span>
+                            <span class="badge bg-success">94.1%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: 94.1%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Recall</span>
+                            <span class="badge bg-info">88.7%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-info" style="width: 88.7%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">F1 Score</span>
+                            <span class="badge bg-primary">91.3%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-primary" style="width: 91.3%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">ROC-AUC</span>
+                            <span class="badge bg-success">0.967</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: 96.7%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-light border mt-3">
+                        <small class="text-muted">
+                            <strong>Threshold:</strong> 0.72 (optimized for precision-recall tradeoff)<br/>
+                            <strong>Volume:</strong> 847K transactions scored daily<br/>
+                            <strong>Latency:</strong> P99 &lt; 120ms
+                        </small>
+                    </div>
+                </div>
+                
+                <!-- ROC Curve Placeholder -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">ROC Curve Illustration</h6>
+                    <div class="position-relative" style="height: 220px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <!-- Axes -->
+                        <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <!-- Grid lines -->
+                            <line x1="0" y1="0" x2="0" y2="100" stroke="#cbd5e1" stroke-width="0.5"/>
+                            <line x1="0" y1="100" x2="100" y2="100" stroke="#cbd5e1" stroke-width="0.5"/>
+                            <!-- Diagonal (random) -->
+                            <line x1="0" y1="100" x2="100" y2="0" stroke="#94a3b8" stroke-width="0.5" stroke-dasharray="2 2"/>
+                            <!-- Model curve (illustrative) -->
+                            <path d="M 0,100 Q 15,85 30,60 T 60,25 T 100,0" stroke="#3b82f6" stroke-width="2" fill="none"/>
+                            <!-- Area under curve -->
+                            <path d="M 0,100 Q 15,85 30,60 T 60,25 T 100,0 L 100,100 Z" fill="rgba(59,130,246,0.1)"/>
+                        </svg>
+                        <!-- Labels -->
+                        <small class="position-absolute bottom-0 start-0 ms-2 mb-1 text-muted" style="font-size: 0.7rem;">False Positive Rate</small>
+                        <small class="position-absolute top-0 start-0 ms-1 mt-1 text-muted" style="font-size: 0.7rem; writing-mode: vertical-rl;">True Positive Rate</small>
+                        <span class="position-absolute top-2 end-2 badge bg-primary bg-opacity-10 text-primary" style="font-size: 0.7rem;">AUC: 0.967</span>
+                    </div>
+                    <div class="d-flex justify-content-center gap-3 mt-2 small">
+                        <span><i class="fas fa-circle text-primary me-1"></i> Velocity Model</span>
+                        <span><i class="fas fa-circle text-secondary me-1" style="opacity:0.4;"></i> Random Classifier</span>
+                    </div>
+                </div>
+                
+                <!-- Alert Distribution & Drift -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Alert Distribution & Drift</h6>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted d-block mb-2">Alerts by Risk Tier (24h)</small>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge bg-danger flex-shrink-0" style="width: 40px;">127</span>
+                            <div class="flex-grow-1">
+                                <div class="progress" style="height: 4px;">
+                                    <div class="progress-bar bg-danger" style="width: 10.2%"></div>
+                                </div>
+                            </div>
+                            <small class="text-muted ms-2">Critical</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge bg-warning text-dark flex-shrink-0" style="width: 40px;">384</span>
+                            <div class="flex-grow-1">
+                                <div class="progress" style="height: 4px;">
+                                    <div class="progress-bar bg-warning" style="width: 30.8%"></div>
+                                </div>
+                            </div>
+                            <small class="text-muted ms-2">High</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-info flex-shrink-0" style="width: 40px;">736</span>
+                            <div class="flex-grow-1">
+                                <div class="progress" style="height: 4px;">
+                                    <div class="progress-bar bg-info" style="width: 59.0%"></div>
+                                </div>
+                            </div>
+                            <small class="text-muted ms-2">Medium</small>
+                        </div>
+                    </div>
+                    
+                    <div class="p-3 bg-light rounded">
+                        <small class="fw-bold d-block mb-2">Feature Drift Monitoring</small>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Transaction Amount</span>
+                            <span class="badge bg-success">PSI: 0.03</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Velocity Window (1h)</span>
+                            <span class="badge bg-success">PSI: 0.05</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small">Merchant Category Mix</span>
+                            <span class="badge bg-warning text-dark">PSI: 0.11</span>
+                        </div>
+                        <small class="text-muted d-block mt-2" style="font-size: 0.75rem;">PSI &lt; 0.10 = Stable; 0.10-0.25 = Monitor; &gt;0.25 = Retraining recommended</small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Threshold Calibration -->
+            <div class="mt-4 pt-3 border-top">
+                <h6 class="fw-bold mb-3">Threshold Calibration Analysis</h6>
+                <div class="position-relative" style="height: 120px; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <!-- Illustrative precision-recall curve -->
+                    <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <path d="M 0,10 L 20,25 L 40,45 L 60,70 L 80,88 L 100,95" stroke="#10b981" stroke-width="2" fill="none"/>
+                        <!-- Current threshold marker -->
+                        <line x1="72" y1="0" x2="72" y2="100" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
+                        <circle cx="72" cy="70" r="3" fill="#ef4444"/>
+                    </svg>
+                    <span class="position-absolute" style="left: 72%; bottom: 5%; background: #fef2f2; border: 1px solid #fecaca; border-radius: 4px; padding: 4px 8px; font-size: 0.7rem; color: #ef4444; font-weight: 500;">Current: 0.72</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                    <span>Threshold Range: 0.50 – 0.90</span>
+                    <span>Optimal F1 at 0.72 (validated on holdout set)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODEL 2: BEHAVIORAL ANOMALY DETECTION MODEL -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h4 class="fw-bold mb-1"><i class="fas fa-fingerprint text-primary me-2"></i>Model 2: Behavioral Anomaly Detection Model</h4>
+                <small class="text-muted">Unsupervised isolation forest + autoencoder ensemble | v1.8.3 | Last retrained: 2026-02-15</small>
+            </div>
+            <div class="d-flex gap-2">
+                <span class="badge bg-success">● Operational</span>
+                <button class="btn btn-outline-secondary btn-sm">Configure</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                <!-- Performance Metrics -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Performance Metrics (Last 30 Days)</h6>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Precision</span>
+                            <span class="badge bg-info">89.8%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-info" style="width: 89.8%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Recall</span>
+                            <span class="badge bg-success">91.2%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: 91.2%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">F1 Score</span>
+                            <span class="badge bg-primary">90.5%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-primary" style="width: 90.5%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">ROC-AUC</span>
+                            <span class="badge bg-success">0.941</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: 94.1%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-light border mt-3">
+                        <small class="text-muted">
+                            <strong>Anomaly Score Threshold:</strong> 0.68 (unsupervised calibration)<br/>
+                            <strong>Volume:</strong> 2,847 user behavior profiles scored daily<br/>
+                            <strong>Latency:</strong> P99 &lt; 250ms (batch inference)
+                        </small>
+                    </div>
+                </div>
+                
+                <!-- Anomaly Score Distribution Placeholder -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Anomaly Score Distribution</h6>
+                    <div class="position-relative" style="height: 220px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <!-- Histogram illustration -->
+                        <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <!-- Bars representing score distribution -->
+                            <rect x="0" y="85" width="8" height="15" fill="#10b981" opacity="0.8"/>
+                            <rect x="10" y="75" width="8" height="25" fill="#10b981" opacity="0.8"/>
+                            <rect x="20" y="60" width="8" height="40" fill="#10b981" opacity="0.8"/>
+                            <rect x="30" y="45" width="8" height="55" fill="#10b981" opacity="0.8"/>
+                            <rect x="40" y="35" width="8" height="65" fill="#10b981" opacity="0.8"/>
+                            <rect x="50" y="50" width="8" height="50" fill="#84cc16" opacity="0.8"/>
+                            <rect x="60" y="70" width="8" height="30" fill="#eab308" opacity="0.8"/>
+                            <rect x="70" y="82" width="8" height="18" fill="#f97316" opacity="0.8"/>
+                            <rect x="80" y="90" width="8" height="10" fill="#ef4444" opacity="0.8"/>
+                            <rect x="90" y="93" width="8" height="7" fill="#ef4444" opacity="0.8"/>
+                            <!-- Threshold line -->
+                            <line x1="68" y1="0" x2="68" y2="100" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
+                        </svg>
+                        <!-- Labels -->
+                        <small class="position-absolute bottom-0 start-0 ms-2 mb-1 text-muted" style="font-size: 0.7rem;">Anomaly Score →</small>
+                        <small class="position-absolute top-0 start-0 ms-1 mt-1 text-muted" style="font-size: 0.7rem; writing-mode: vertical-rl;">Frequency</small>
+                        <span class="position-absolute" style="left: 68%; bottom: 5%; background: #fef2f2; border: 1px solid #fecaca; border-radius: 4px; padding: 4px 8px; font-size: 0.7rem; color: #ef4444; font-weight: 500;">Threshold: 0.68</span>
+                    </div>
+                    <div class="d-flex justify-content-center gap-3 mt-2 small">
+                        <span><i class="fas fa-circle text-success me-1"></i> Normal</span>
+                        <span><i class="fas fa-circle text-warning me-1"></i> Elevated</span>
+                        <span><i class="fas fa-circle text-danger me-1"></i> Anomalous</span>
+                    </div>
+                </div>
+                
+                <!-- Feature Importance & Drift -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Top Behavioral Features & Drift</h6>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted d-block mb-2">Feature Importance (SHAP values)</small>
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span>Transaction Velocity (1h)</span>
+                                <span class="fw-bold">0.34</span>
+                            </div>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-primary" style="width: 34%"></div>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span>Geographic Consistency</span>
+                                <span class="fw-bold">0.28</span>
+                            </div>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-primary" style="width: 28%"></div>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span>Device Fingerprint Stability</span>
+                                <span class="fw-bold">0.19</span>
+                            </div>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-primary" style="width: 19%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span>Temporal Pattern Deviation</span>
+                                <span class="fw-bold">0.12</span>
+                            </div>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-primary" style="width: 12%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="p-3 bg-light rounded">
+                        <small class="fw-bold d-block mb-2">Concept Drift Indicators</small>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Behavioral Embedding Shift</span>
+                            <span class="badge bg-success">Δ: 0.04</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Anomaly Score Distribution</span>
+                            <span class="badge bg-success">KS: 0.08</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small">Alert Rate Stability</span>
+                            <span class="badge bg-warning text-dark">CV: 14.2%</span>
+                        </div>
+                        <small class="text-muted d-block mt-2" style="font-size: 0.75rem;">KS &lt; 0.10 = Stable; CV &lt; 15% = Acceptable alert volume variability</small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Model Comparison Insight -->
+            <div class="mt-4 pt-3 border-top">
+                <h6 class="fw-bold mb-3">Ensemble Strategy & Model Synergy</h6>
+                <div class="alert alert-info mb-3">
+                    <small>
+                        <i class="fas fa-lightbulb me-2"></i><strong>Operational Insight:</strong> The Velocity Model excels at detecting rapid, high-value transaction patterns (precision-focused), while the Behavioral Model captures subtle, multi-dimensional deviations in user behavior (recall-focused). When used in ensemble mode (OR logic for alerting), combined precision remains &gt;90% while recall improves to 94.3%. Recommended for high-risk segments; use individual models for cost-sensitive segments to manage false positive volume.
+                    </small>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="p-3 border rounded h-100">
+                            <small class="fw-bold d-block mb-2">When to Prioritize Velocity Model</small>
+                            <ul class="list-unstyled small mb-0">
+                                <li><i class="fas fa-check text-success me-2"></i> High-value transaction monitoring</li>
+                                <li><i class="fas fa-check text-success me-2"></i> Real-time authorization decisions</li>
+                                <li><i class="fas fa-check text-success me-2"></i> Regulatory reporting thresholds</li>
+                                <li><i class="fas fa-times text-muted me-2"></i> Emerging fraud pattern detection</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 border rounded h-100">
+                            <small class="fw-bold d-block mb-2">When to Prioritize Behavioral Model</small>
+                            <ul class="list-unstyled small mb-0">
+                                <li><i class="fas fa-check text-success me-2"></i> Account takeover detection</li>
+                                <li><i class="fas fa-check text-success me-2"></i> Synthetic identity identification</li>
+                                <li><i class="fas fa-check text-success me-2"></i> Low-and-slow fraud patterns</li>
+                                <li><i class="fas fa-times text-muted me-2"></i> Sub-200ms latency requirements</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Model Governance & Compliance Footer -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h6 class="fw-bold mb-3"><i class="fas fa-shield-alt me-2"></i>Model Governance & Regulatory Alignment</h6>
+            <div class="row g-4 small">
+                <div class="col-md-6">
+                    <strong class="d-block mb-2">Validation & Monitoring Framework:</strong>
+                    <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+                        <li><i class="fas fa-check text-success me-2"></i> Backtesting: 6-month holdout validation with temporal split</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Drift detection: PSI, KS test, embedding distance monitoring</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Threshold calibration: Precision-recall optimization with business cost matrix</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Explainability: SHAP values for top features; model cards documented</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Retraining protocol: Quarterly scheduled + event-triggered (drift &gt;0.20 PSI)</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <strong class="d-block mb-2">Regulatory & Compliance Alignment:</strong>
+                    <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+                        <li><i class="fas fa-check text-success me-2"></i> BSP Circular 1112: Transaction monitoring model validation requirements</li>
+                        <li><i class="fas fa-check text-success me-2"></i> AMLC Guidelines: Suspicious activity detection documentation</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Data Privacy Act of 2012: Anonymized behavioral profiling protocols</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Model Risk Management (SR 11-7 principles): Independent validation, governance committee oversight</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Audit trail: All model predictions, thresholds, and overrides logged for 7 years</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="alert alert-light border mt-4 mb-0">
+                <small class="text-muted">
+                    <strong>Professional Risk Disclosure:</strong> Model performance metrics are based on historical validation datasets and may not guarantee future performance. Behavioral fraud detection involves probabilistic inference; alerts represent risk indicators requiring human analyst review before adverse action. All model deployments follow institutional Model Risk Management policies and regulatory guidance. Illustrative data shown for system design purposes; production metrics subject to change based on portfolio composition and fraud landscape evolution.
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Footer -->
+    <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+        <div class="text-muted small">
+            Monitoring dashboard refreshed: 2026-02-16 16:15 PHT | Next scheduled model validation: 2026-03-15
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-file-alt me-1"></i> Generate Model Report
+            </button>
+            <button class="btn btn-primary btn-sm">
+                <i class="fas fa-cog me-1"></i> Adjust Thresholds
+            </button>
+        </div>
+    </div>
+
+</main>
+    
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

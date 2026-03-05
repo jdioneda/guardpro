@@ -1,0 +1,874 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+<!-- MAIN CONTENT AREA: THRESHOLD CONFIGURATION MONITORING -->
+<main class="container-fluid py-4">
+    
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <nav aria-label="breadcrumb" class="mb-2">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Analytics</a></li>
+                    <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Risk Configuration</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Threshold Monitoring</li>
+                </ol>
+            </nav>
+            <h2 class="fw-bold mb-1"><i class="fas fa-sliders-h text-primary me-2"></i>Threshold Configuration Monitoring</h2>
+            <p class="text-muted mb-0">Real-time tracking of risk threshold performance, alert volume optimization, and calibration insights | Environment: Production</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-history me-1"></i> Historical View
+            </button>
+            <button class="btn btn-primary btn-sm">
+                <i class="fas fa-sync-alt me-1"></i> Refresh Metrics
+            </button>
+        </div>
+    </div>
+
+    <!-- Threshold Overview Summary -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Active Thresholds</p>
+                    <h3 class="fw-bold mb-0">24</h3>
+                    <small class="text-muted">Configured across all rule sets</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Threshold Breaches (24h)</p>
+                    <h3 class="fw-bold mb-0 text-warning">1,247</h3>
+                    <small class="text-muted">Alerts generated</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Optimal Range Compliance</p>
+                    <h3 class="fw-bold mb-0 text-success">91.7%</h3>
+                    <small class="text-muted">Thresholds within target precision</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small fw-bold text-uppercase mb-1">Pending Adjustments</p>
+                    <h3 class="fw-bold mb-0 text-info">3</h3>
+                    <small class="text-muted">Requiring review/approval</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- THRESHOLD SET 1: TRANSACTION AMOUNT THRESHOLDS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h4 class="fw-bold mb-1"><i class="fas fa-coins text-warning me-2"></i>Threshold Set 1: Transaction Amount Limits</h4>
+                <small class="text-muted">Monitors single-transaction and cumulative amount thresholds for fraud detection triggers</small>
+            </div>
+            <div class="d-flex gap-2">
+                <span class="badge bg-success">● Active</span>
+                <button class="btn btn-outline-secondary btn-sm">Adjust Thresholds</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                <!-- Current Threshold Configuration -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Current Threshold Values</h6>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">Single Transaction Alert Threshold</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="10000" max="100000" value="50000" disabled>
+                            <span class="badge bg-primary fw-bold">₱50,000</span>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted">
+                            <span>Min: ₱10,000</span>
+                            <span>Recommended: ₱45K-₱60K</span>
+                            <span>Max: ₱100,000</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">Cumulative Daily Limit (Per User)</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="50000" max="500000" value="200000" disabled>
+                            <span class="badge bg-info fw-bold">₱200,000</span>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted">
+                            <span>Min: ₱50,000</span>
+                            <span>Recommended: ₱180K-₱250K</span>
+                            <span>Max: ₱500,000</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">High-Risk Category Multiplier</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="0.3" max="1.0" step="0.1" value="0.5" disabled>
+                            <span class="badge bg-warning text-dark fw-bold">0.5x</span>
+                        </div>
+                        <small class="text-muted d-block">Applies reduced thresholds for electronics, gaming, crypto categories</small>
+                    </div>
+                    
+                    <div class="alert alert-light border">
+                        <small class="text-muted">
+                            <strong>Last Adjusted:</strong> 2026-02-10 by Risk Ops Team<br/>
+                            <strong>Business Justification:</strong> Calibrated to balance fraud capture vs. customer friction per Q4 2025 review<br/>
+                            <strong>Regulatory Reference:</strong> BSP Circular 1112, Section 4.2 (transaction monitoring thresholds)
+                        </small>
+                    </div>
+                </div>
+                
+                <!-- Threshold Performance Visualization -->
+                <div class="col-lg-5">
+                    <h6 class="fw-bold mb-3">Threshold Performance: Precision vs. Alert Volume</h6>
+                    <div class="position-relative" style="height: 220px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <!-- Axes -->
+                            <line x1="10" y1="90" x2="90" y2="90" stroke="#94a3b8" stroke-width="1"/>
+                            <line x1="10" y1="90" x2="10" y2="10" stroke="#94a3b8" stroke-width="1"/>
+                            
+                            <!-- Precision curve (declining as threshold lowers) -->
+                            <path d="M 10,20 Q 30,35 50,55 T 90,85" stroke="#10b981" stroke-width="2.5" fill="none"/>
+                            
+                            <!-- Alert volume curve (increasing as threshold lowers) -->
+                            <path d="M 10,85 Q 30,65 50,45 T 90,15" stroke="#ef4444" stroke-width="2.5" fill="none"/>
+                            
+                            <!-- Current threshold marker -->
+                            <line x1="50" y1="10" x2="50" y2="90" stroke="#3b82f6" stroke-width="2" stroke-dasharray="4 2"/>
+                            <circle cx="50" cy="55" r="4" fill="#3b82f6"/>
+                            <circle cx="50" cy="45" r="4" fill="#3b82f6"/>
+                            
+                            <!-- Optimal zone highlight -->
+                            <rect x="42" y="40" width="16" height="25" fill="rgba(59,130,246,0.1)" rx="2"/>
+                            
+                            <!-- Labels -->
+                            <text x="52" y="52" font-size="7" fill="#3b82f6" font-weight="600">Current</text>
+                            <text x="45" y="35" font-size="6" fill="#64748b">Optimal Zone</text>
+                        </svg>
+                        <small class="position-absolute bottom-0 start-0 ms-2 mb-1 text-muted" style="font-size: 0.7rem;">Threshold Value →</small>
+                        <small class="position-absolute top-0 start-0 ms-1 mt-1 text-muted" style="font-size: 0.7rem; writing-mode: vertical-rl;">Metric Value</small>
+                    </div>
+                    <div class="d-flex justify-content-center gap-4 mt-2 small">
+                        <span><i class="fas fa-circle text-success me-1"></i> Precision</span>
+                        <span><i class="fas fa-circle text-danger me-1"></i> Alert Volume</span>
+                        <span><i class="fas fa-circle text-primary me-1"></i> Current Setting</span>
+                    </div>
+                </div>
+                
+                <!-- Performance Metrics & Recommendations -->
+                <div class="col-lg-3">
+                    <h6 class="fw-bold mb-3">Performance Metrics (Last 30 Days)</h6>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Precision at Current Threshold</span>
+                            <span class="badge bg-success">93.4%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: 93.4%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">False Positive Rate</span>
+                            <span class="badge bg-info">6.6%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-info" style="width: 6.6%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Alerts Generated (Daily Avg)</span>
+                            <span class="badge bg-warning text-dark">142</span>
+                        </div>
+                        <small class="text-muted">Within target range: 120-180/day</small>
+                    </div>
+                    
+                    <div class="alert alert-warning mb-0">
+                        <small>
+                            <i class="fas fa-lightbulb me-1"></i><strong>Optimization Insight:</strong> Lowering threshold to ₱45,000 could increase fraud capture by ~8% but would raise alert volume by ~22%. Recommended for high-risk customer segments only.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- THRESHOLD SET 2: VELOCITY/FREQUENCY THRESHOLDS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h4 class="fw-bold mb-1"><i class="fas fa-tachometer-alt text-info me-2"></i>Threshold Set 2: Transaction Velocity Limits</h4>
+                <small class="text-muted">Controls frequency-based triggers: transactions per time window, rapid sequential activity detection</small>
+            </div>
+            <div class="d-flex gap-2">
+                <span class="badge bg-success">● Active</span>
+                <button class="btn btn-outline-secondary btn-sm">Adjust Thresholds</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                <!-- Current Threshold Configuration -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Current Threshold Values</h6>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">Transactions per 10-Minute Window</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="3" max="15" value="5" disabled>
+                            <span class="badge bg-danger fw-bold">5 txns</span>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted">
+                            <span>Min: 3</span>
+                            <span>Recommended: 4-6</span>
+                            <span>Max: 15</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">Transactions per Hour (Cumulative)</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="10" max="50" value="20" disabled>
+                            <span class="badge bg-warning text-dark fw-bold">20 txns</span>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted">
+                            <span>Min: 10</span>
+                            <span>Recommended: 18-25</span>
+                            <span>Max: 50</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">Rapid Sequential Gap Threshold</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="30" max="300" step="30" value="90" disabled>
+                            <span class="badge bg-info fw-bold">90 seconds</span>
+                        </div>
+                        <small class="text-muted d-block">Triggers when consecutive transactions occur faster than threshold</small>
+                    </div>
+                    
+                    <div class="alert alert-light border">
+                        <small class="text-muted">
+                            <strong>Last Adjusted:</strong> 2026-02-12 by Data Science Team<br/>
+                            <strong>Calibration Method:</strong> ROC analysis on 6-month holdout dataset<br/>
+                            <strong>Segmentation:</strong> Thresholds vary by customer tier (Retail/Premium/Corporate)
+                        </small>
+                    </div>
+                </div>
+                
+                <!-- Threshold Sensitivity Analysis -->
+                <div class="col-lg-5">
+                    <h6 class="fw-bold mb-3">Sensitivity Analysis: Threshold vs. Detection Rate</h6>
+                    <div class="position-relative" style="height: 220px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <!-- Grid lines -->
+                            <line x1="0" y1="25" x2="100" y2="25" stroke="#e2e8f0" stroke-width="0.5"/>
+                            <line x1="0" y1="50" x2="100" y2="50" stroke="#e2e8f0" stroke-width="0.5"/>
+                            <line x1="0" y1="75" x2="100" y2="75" stroke="#e2e8f0" stroke-width="0.5"/>
+                            
+                            <!-- Detection rate curve -->
+                            <path d="M 0,85 L 12,78 L 25,65 L 37,50 L 50,35 L 62,25 L 75,18 L 87,13 L 100,10" 
+                                  stroke="#3b82f6" stroke-width="2.5" fill="none"/>
+                            
+                            <!-- False positive curve -->
+                            <path d="M 0,95 L 12,92 L 25,85 L 37,72 L 50,55 L 62,40 L 75,28 L 87,20 L 100,15" 
+                                  stroke="#f97316" stroke-width="2.5" fill="none" stroke-dasharray="4 2"/>
+                            
+                            <!-- Current threshold marker -->
+                            <line x1="50" y1="0" x2="50" y2="100" stroke="#10b981" stroke-width="2" stroke-dasharray="3 2"/>
+                            <circle cx="50" cy="35" r="4" fill="#10b981"/>
+                            
+                            <!-- Labels -->
+                            <text x="52" y="32" font-size="7" fill="#10b981" font-weight="600">Current: 5/10min</text>
+                            <text x="5" y="15" font-size="6" fill="#3b82f6">Detection Rate</text>
+                            <text x="5" y="90" font-size="6" fill="#f97316">False Positives</text>
+                        </svg>
+                        <small class="position-absolute bottom-0 start-0 ms-2 mb-1 text-muted" style="font-size: 0.7rem;">Velocity Threshold (txns/10min) →</small>
+                        <small class="position-absolute top-0 start-0 ms-1 mt-1 text-muted" style="font-size: 0.7rem; writing-mode: vertical-rl;">Rate (%)</small>
+                    </div>
+                    <div class="d-flex justify-content-center gap-4 mt-2 small">
+                        <span><i class="fas fa-circle text-primary me-1"></i> Fraud Detection Rate</span>
+                        <span><i class="fas fa-circle text-warning me-1"></i> False Positive Rate</span>
+                    </div>
+                </div>
+                
+                <!-- Alert Volume Trends -->
+                <div class="col-lg-3">
+                    <h6 class="fw-bold mb-3">Alert Volume Trend (7-Day)</h6>
+                    
+                    <div class="position-relative mb-3" style="height: 120px; background: white; border-radius: 8px; border: 1px solid #e2e8f0;">
+                        <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <!-- Area chart for alert volume -->
+                            <path d="M 0,70 L 14,65 L 28,72 L 42,58 L 56,45 L 70,52 L 84,40 L 100,35 L 100,100 L 0,100 Z" 
+                                  fill="rgba(59,130,246,0.2)" stroke="none"/>
+                            <path d="M 0,70 L 14,65 L 28,72 L 42,58 L 56,45 L 70,52 L 84,40 L 100,35" 
+                                  stroke="#3b82f6" stroke-width="2" fill="none"/>
+                        </svg>
+                        <small class="position-absolute bottom-0 start-0 ms-2 mb-1 text-muted" style="font-size: 0.65rem;">Feb 10</small>
+                        <small class="position-absolute bottom-0 end-0 me-2 mb-1 text-muted" style="font-size: 0.65rem;">Today</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Avg. Daily Alerts</span>
+                            <span class="fw-bold">187</span>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Peak Day (Feb 14)</span>
+                            <span class="fw-bold text-warning">312</span>
+                        </div>
+                        <div class="d-flex justify-content-between small">
+                            <span class="text-muted">Target Range</span>
+                            <span class="badge bg-light text-dark border">150-220</span>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info mb-0">
+                        <small>
+                            <i class="fas fa-info-circle me-1"></i><strong>Observation:</strong> Alert volume increased 67% on Feb 14 (Valentine's Day). Consider implementing holiday/seasonal threshold adjustments to reduce false positives during predictable high-volume periods.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- THRESHOLD SET 3: RISK SCORE THRESHOLDS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h4 class="fw-bold mb-1"><i class="fas fa-chart-line text-primary me-2"></i>Threshold Set 3: Composite Risk Score Thresholds</h4>
+                <small class="text-muted">Defines action triggers based on aggregated risk scores from multiple models and rules</small>
+            </div>
+            <div class="d-flex gap-2">
+                <span class="badge bg-success">● Active</span>
+                <button class="btn btn-outline-secondary btn-sm">Adjust Thresholds</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                <!-- Current Threshold Configuration -->
+                <div class="col-lg-4">
+                    <h6 class="fw-bold mb-3">Current Risk Score Thresholds</h6>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">Low → Medium Risk Threshold</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="20" max="40" value="30" disabled>
+                            <span class="badge bg-info fw-bold">30/100</span>
+                        </div>
+                        <small class="text-muted d-block">Triggers enhanced monitoring, no customer impact</small>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">Medium → High Risk Threshold</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="50" max="75" value="65" disabled>
+                            <span class="badge bg-warning text-dark fw-bold">65/100</span>
+                        </div>
+                        <small class="text-muted d-block">Triggers step-up authentication, transaction review queue</small>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="small fw-bold text-muted d-block mb-2">High → Critical Risk Threshold</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <input type="range" class="form-range" min="80" max="95" value="85" disabled>
+                            <span class="badge bg-danger fw-bold">85/100</span>
+                        </div>
+                        <small class="text-muted d-block">Triggers automatic hold, immediate analyst alert, potential account restriction</small>
+                    </div>
+                    
+                    <div class="alert alert-light border">
+                        <small class="text-muted">
+                            <strong>Scoring Model:</strong> Ensemble weighted average (Velocity 40%, Behavioral 35%, Geographic 25%)<br/>
+                            <strong>Last Calibrated:</strong> 2026-02-15 using precision-recall optimization<br/>
+                            <strong>Business Impact:</strong> Thresholds balance fraud loss prevention vs. customer experience friction
+                        </small>
+                    </div>
+                </div>
+                
+                <!-- Risk Score Distribution & Threshold Impact -->
+                <div class="col-lg-5">
+                    <h6 class="fw-bold mb-3">Risk Score Distribution with Threshold Markers</h6>
+                    <div class="position-relative" style="height: 220px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <!-- Histogram bars representing score distribution -->
+                            <rect x="0" y="85" width="9" height="15" fill="#10b981" opacity="0.8"/>
+                            <rect x="11" y="78" width="9" height="22" fill="#10b981" opacity="0.8"/>
+                            <rect x="22" y="68" width="9" height="32" fill="#10b981" opacity="0.8"/>
+                            <rect x="33" y="55" width="9" height="45" fill="#10b981" opacity="0.8"/>
+                            <rect x="44" y="42" width="9" height="58" fill="#84cc16" opacity="0.8"/>
+                            <rect x="55" y="50" width="9" height="50" fill="#eab308" opacity="0.8"/>
+                            <rect x="66" y="68" width="9" height="32" fill="#f97316" opacity="0.8"/>
+                            <rect x="77" y="82" width="9" height="18" fill="#ef4444" opacity="0.8"/>
+                            <rect x="88" y="90" width="9" height="10" fill="#ef4444" opacity="0.8"/>
+                            
+                            <!-- Threshold lines -->
+                            <line x1="30" y1="0" x2="30" y2="100" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="3 2"/>
+                            <line x1="65" y1="0" x2="65" y2="100" stroke="#f97316" stroke-width="2" stroke-dasharray="3 2"/>
+                            <line x1="85" y1="0" x2="85" y2="100" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="3 2"/>
+                            
+                            <!-- Threshold labels -->
+                            <text x="32" y="12" font-size="6" fill="#3b82f6" font-weight="600">30</text>
+                            <text x="67" y="12" font-size="6" fill="#f97316" font-weight="600">65</text>
+                            <text x="87" y="12" font-size="6" fill="#ef4444" font-weight="600">85</text>
+                        </svg>
+                        <small class="position-absolute bottom-0 start-0 ms-2 mb-1 text-muted" style="font-size: 0.7rem;">Risk Score (0-100) →</small>
+                        <small class="position-absolute top-0 start-0 ms-1 mt-1 text-muted" style="font-size: 0.7rem; writing-mode: vertical-rl;">Population %</small>
+                    </div>
+                    <div class="d-flex justify-content-center gap-4 mt-2 small">
+                        <span><i class="fas fa-circle text-success me-1"></i> Low Risk</span>
+                        <span><i class="fas fa-circle text-warning me-1"></i> Medium Risk</span>
+                        <span><i class="fas fa-circle text-danger me-1"></i> High/Critical</span>
+                    </div>
+                </div>
+                
+                <!-- Action Trigger Metrics -->
+                <div class="col-lg-3">
+                    <h6 class="fw-bold mb-3">Threshold Trigger Metrics (24h)</h6>
+                    
+                    <div class="mb-3 p-3 border rounded">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold">Score ≥30 (Enhanced Monitoring)</span>
+                            <span class="badge bg-info">847</span>
+                        </div>
+                        <small class="text-muted d-block">No customer impact; internal flagging only</small>
+                    </div>
+                    
+                    <div class="mb-3 p-3 border rounded">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold">Score ≥65 (Step-Up Auth)</span>
+                            <span class="badge bg-warning text-dark">142</span>
+                        </div>
+                        <small class="text-muted d-block">Customer challenged; 78% passed verification</small>
+                    </div>
+                    
+                    <div class="mb-3 p-3 border rounded border-danger">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold text-danger">Score ≥85 (Auto-Hold)</span>
+                            <span class="badge bg-danger">23</span>
+                        </div>
+                        <small class="text-muted d-block">Transactions held; 19 confirmed fraud (82.6% precision)</small>
+                    </div>
+                    
+                    <div class="alert alert-success mb-0">
+                        <small>
+                            <i class="fas fa-check-circle me-1"></i><strong>Performance Note:</strong> Critical threshold (85) achieving 82.6% precision, exceeding target of 80%. Consider maintaining current setting; lowering to 80 would increase volume by ~40% with marginal fraud capture gain.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Threshold Governance & Optimization Footer -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h6 class="fw-bold mb-3"><i class="fas fa-shield-alt me-2"></i>Threshold Governance & Optimization Framework</h6>
+            <div class="row g-4 small">
+                <div class="col-md-6">
+                    <strong class="d-block mb-2">Threshold Management Protocol:</strong>
+                    <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+                        <li><i class="fas fa-check text-success me-2"></i> Change control: All threshold adjustments require Risk Committee approval</li>
+                        <li><i class="fas fa-check text-success me-2"></i> A/B testing: New thresholds validated on 5% traffic before full deployment</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Performance monitoring: Real-time precision/recall tracking with alerting on degradation</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Seasonal adjustments: Pre-approved threshold variations for holidays/events</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Documentation: Business justification and regulatory alignment recorded for each change</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <strong class="d-block mb-2">Regulatory & Compliance Alignment:</strong>
+                    <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+                        <li><i class="fas fa-check text-success me-2"></i> BSP Circular 1112: Threshold calibration documented per transaction monitoring requirements</li>
+                        <li><i class="fas fa-check text-success me-2"></i> AMLC Guidelines: Risk-based threshold approach aligned with suspicious activity detection standards</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Data Privacy Act: Threshold logic operates on pseudonymized data; customer impact assessments conducted</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Model Risk Management: Thresholds treated as model hyperparameters with independent validation</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Audit readiness: All threshold changes, rationales, and performance impacts logged for 7 years</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="alert alert-light border mt-4 mb-0">
+                <small class="text-muted">
+                    <strong>Professional Risk Disclosure:</strong> Threshold configuration involves tradeoffs between fraud detection efficacy, operational cost, and customer experience. Metrics shown reflect historical performance and may vary with portfolio composition, fraud landscape evolution, and external factors. All threshold adjustments must follow institutional governance policies, regulatory guidance, and documented business justification. Illustrative data shown for system design purposes; production thresholds subject to change based on ongoing validation and risk appetite reviews.
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Footer -->
+    <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+        <div class="text-muted small">
+            Threshold metrics refreshed: 2026-02-16 17:10 PHT | Next calibration review: 2026-03-15
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-file-alt me-1"></i> Export Threshold Report
+            </button>
+            <button class="btn btn-primary btn-sm">
+                <i class="fas fa-cog me-1"></i> Propose Threshold Adjustment
+            </button>
+        </div>
+    </div>
+
+</main>
+
+
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

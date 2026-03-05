@@ -1,0 +1,1168 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+<!-- WORKFLOW AUTOMATION PAGE -->
+<div id="page-workflow-automation" class="page active">
+    <div class="page-header">
+        <h1 class="page-title"><i class="fas fa-robot"></i> Fraud Management Workflow Automation</h1>
+        <p class="page-subtitle">Design, deploy, and monitor automated fraud investigation workflows. Reduce manual effort, ensure consistent handling, and accelerate case resolution with intelligent orchestration.</p>
+    </div>
+    
+    <!-- Workflow Management Toolbar -->
+    <div class="panel">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-tools"></i> Workflow Management</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline" id="refreshWorkflows">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#newWorkflowModal">
+                    <i class="fas fa-plus"></i> Create Workflow
+                </button>
+            </div>
+        </div>
+        <div class="content-grid">
+            <div>
+                <label class="form-label fw-bold">Search Workflows</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="text" class="form-control" id="workflowSearch" placeholder="Search by name, trigger, or keyword...">
+                </div>
+            </div>
+            <div>
+                <label class="form-label fw-bold">Category</label>
+                <select class="form-select" id="filterWorkflowCategory">
+                    <option value="all">All Categories</option>
+                    <option value="transaction-fraud">Transaction Fraud</option>
+                    <option value="account-takeover">Account Takeover</option>
+                    <option value="compliance">Compliance Review</option>
+                    <option value="escalation">Alert Escalation</option>
+                    <option value="custom">Custom Workflows</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label fw-bold">Status</label>
+                <select class="form-select" id="filterWorkflowStatus">
+                    <option value="all">All Statuses</option>
+                    <option value="active" selected>Active</option>
+                    <option value="paused">Paused</option>
+                    <option value="draft">Draft</option>
+                    <option value="deprecated">Deprecated</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label fw-bold">Sort By</label>
+                <select class="form-select" id="workflowSort">
+                    <option value="name">Name (A-Z)</option>
+                    <option value="usage" selected>Most Executed</option>
+                    <option value="created">Recently Created</option>
+                    <option value="updated">Recently Updated</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Executive Summary Cards -->
+    <div class="content-grid mt-3">
+        <div class="panel text-center p-4 status-card">
+            <div class="display-4 fw-bold text-primary mb-2">18</div>
+            <div class="fs-5 fw-bold">Active Workflows</div>
+            <div class="mt-2 text-muted small">+2 deployed this week</div>
+            <div class="mt-3">
+                <span class="badge badge-info">View Library</span>
+            </div>
+        </div>
+        <div class="panel text-center p-4 status-card operational">
+            <div class="display-4 fw-bold text-success mb-2">3,247</div>
+            <div class="fs-5 fw-bold">Cases Automated (30 Days)</div>
+            <div class="mt-2 text-muted small">Avg. time saved: 1h 18m/case</div>
+            <div class="mt-3">
+                <span class="badge badge-success">Efficiency Gain</span>
+            </div>
+        </div>
+        <div class="panel text-center p-4 status-card">
+            <div class="display-4 fw-bold text-info mb-2">96.4%</div>
+            <div class="fs-5 fw-bold">Workflow Success Rate</div>
+            <div class="mt-2 text-muted small">Executions completed without error</div>
+            <div class="mt-3">
+                <span class="badge badge-info">Above Target</span>
+            </div>
+        </div>
+        <div class="panel text-center p-4 status-card warning">
+            <div class="display-4 fw-bold text-warning mb-2">2</div>
+            <div class="fs-5 fw-bold">Workflows Needing Review</div>
+            <div class="mt-2 text-muted small">Due for quarterly optimization audit</div>
+            <div class="mt-3">
+                <span class="badge badge-warning">Action Required</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Workflows Grid -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-project-diagram"></i> Active Workflows</div>
+            <div class="panel-actions">
+                <span class="text-muted small me-3">Showing 1-6 of 18 workflows</span>
+                <button class="btn btn-sm btn-outline">
+                    <i class="fas fa-th-large"></i> Grid View
+                </button>
+                <button class="btn btn-sm btn-outline active">
+                    <i class="fas fa-list"></i> List View
+                </button>
+            </div>
+        </div>
+        
+        <!-- Workflow List View -->
+        <div class="workflow-list">
+            <!-- High-Risk Transaction Workflow -->
+            <div class="workflow-item" data-workflow-id="WF-001">
+                <div class="workflow-icon">
+                    <i class="fas fa-bolt text-warning"></i>
+                </div>
+                <div class="workflow-info">
+                    <div class="workflow-header">
+                        <h5 class="fw-bold mb-1">High-Risk Transaction Auto-Escalation</h5>
+                        <span class="badge badge-success">Active</span>
+                        <span class="badge badge-info ms-2">Transaction Fraud</span>
+                    </div>
+                    <p class="text-muted small mb-2">Automatically routes transactions with risk score >85 to senior analysts with SMS escalation if unacknowledged after 15 minutes.</p>
+                    <div class="workflow-meta small text-muted">
+                        <span><i class="fas fa-user me-1"></i> Created by: senior_analyst</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-calendar me-1"></i> Updated: Feb 14, 2026</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-play-circle me-1"></i> Executed 1,247 times</span>
+                    </div>
+                </div>
+                <div class="workflow-actions">
+                    <button class="btn btn-sm btn-outline" data-action="preview">
+                        <i class="fas fa-eye"></i> Preview
+                    </button>
+                    <button class="btn btn-sm btn-primary" data-action="execute">
+                        <i class="fas fa-play"></i> Test Run
+                    </button>
+                    <button class="btn btn-sm btn-outline" data-action="edit">
+                        <i class="fas fa-edit"></i> Edit
+                    </button>
+                </div>
+            </div>
+            
+            <!-- After-Hours Alert Workflow -->
+            <div class="workflow-item" data-workflow-id="WF-002">
+                <div class="workflow-icon">
+                    <i class="fas fa-clock text-info"></i>
+                </div>
+                <div class="workflow-info">
+                    <div class="workflow-header">
+                        <h5 class="fw-bold mb-1">After-Hours Critical Alert Routing</h5>
+                        <span class="badge badge-success">Active</span>
+                        <span class="badge badge-info ms-2">Alert Escalation</span>
+                    </div>
+                    <p class="text-muted small mb-2">Routes critical alerts during non-business hours (10 PM - 6 AM local) to on-call analyst with automatic SMS escalation chain.</p>
+                    <div class="workflow-meta small text-muted">
+                        <span><i class="fas fa-user me-1"></i> Created by: analyst_jane</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-calendar me-1"></i> Updated: Feb 10, 2026</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-play-circle me-1"></i> Executed 89 times</span>
+                    </div>
+                </div>
+                <div class="workflow-actions">
+                    <button class="btn btn-sm btn-outline" data-action="preview">
+                        <i class="fas fa-eye"></i> Preview
+                    </button>
+                    <button class="btn btn-sm btn-primary" data-action="execute">
+                        <i class="fas fa-play"></i> Test Run
+                    </button>
+                    <button class="btn btn-sm btn-outline" data-action="edit">
+                        <i class="fas fa-edit"></i> Edit
+                    </button>
+                </div>
+            </div>
+            
+            <!-- False Positive Learning Workflow -->
+            <div class="workflow-item" data-workflow-id="WF-003">
+                <div class="workflow-icon">
+                    <i class="fas fa-brain text-primary"></i>
+                </div>
+                <div class="workflow-info">
+                    <div class="workflow-header">
+                        <h5 class="fw-bold mb-1">False Positive Pattern Learning</h5>
+                        <span class="badge badge-warning">Paused</span>
+                        <span class="badge badge-info ms-2">Custom Workflows</span>
+                    </div>
+                    <p class="text-muted small mb-2">Automatically adjusts risk scores for merchants with consistent false positive patterns; triggers rule review when threshold exceeded.</p>
+                    <div class="workflow-meta small text-muted">
+                        <span><i class="fas fa-user me-1"></i> Created by: compliance_officer</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-calendar me-1"></i> Updated: Feb 5, 2026</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-play-circle me-1"></i> Executed 42 times</span>
+                    </div>
+                </div>
+                <div class="workflow-actions">
+                    <button class="btn btn-sm btn-outline" data-action="preview">
+                        <i class="fas fa-eye"></i> Preview
+                    </button>
+                    <button class="btn btn-sm btn-success" data-action="activate">
+                        <i class="fas fa-play"></i> Activate
+                    </button>
+                    <button class="btn btn-sm btn-outline" data-action="edit">
+                        <i class="fas fa-edit"></i> Edit
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Geographic Anomaly Workflow -->
+            <div class="workflow-item" data-workflow-id="WF-004">
+                <div class="workflow-icon">
+                    <i class="fas fa-globe-asia text-warning"></i>
+                </div>
+                <div class="workflow-info">
+                    <div class="workflow-header">
+                        <h5 class="fw-bold mb-1">Geographic Anomaly Auto-Block</h5>
+                        <span class="badge badge-success">Active</span>
+                        <span class="badge badge-info ms-2">Transaction Fraud</span>
+                    </div>
+                    <p class="text-muted small mb-2">Automatically blocks transactions with impossible travel patterns or new high-risk jurisdiction activity pending analyst review.</p>
+                    <div class="workflow-meta small text-muted">
+                        <span><i class="fas fa-user me-1"></i> Created by: analyst_john</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-calendar me-1"></i> Updated: Jan 28, 2026</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-play-circle me-1"></i> Executed 318 times</span>
+                    </div>
+                </div>
+                <div class="workflow-actions">
+                    <button class="btn btn-sm btn-outline" data-action="preview">
+                        <i class="fas fa-eye"></i> Preview
+                    </button>
+                    <button class="btn btn-sm btn-primary" data-action="execute">
+                        <i class="fas fa-play"></i> Test Run
+                    </button>
+                    <button class="btn btn-sm btn-outline" data-action="edit">
+                        <i class="fas fa-edit"></i> Edit
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Compliance Documentation Workflow -->
+            <div class="workflow-item" data-workflow-id="WF-005">
+                <div class="workflow-icon">
+                    <i class="fas fa-balance-scale text-success"></i>
+                </div>
+                <div class="workflow-info">
+                    <div class="workflow-header">
+                        <h5 class="fw-bold mb-1">Compliance Evidence Auto-Collection</h5>
+                        <span class="badge badge-success">Active</span>
+                        <span class="badge badge-info ms-2">Compliance Review</span>
+                    </div>
+                    <p class="text-muted small mb-2">Automatically gathers and hashes audit trail evidence for FFIEC, PCI DSS, and GDPR compliance reporting upon case resolution.</p>
+                    <div class="workflow-meta small text-muted">
+                        <span><i class="fas fa-user me-1"></i> Created by: compliance_officer</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-calendar me-1"></i> Updated: Feb 1, 2026</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-play-circle me-1"></i> Executed 156 times</span>
+                    </div>
+                </div>
+                <div class="workflow-actions">
+                    <button class="btn btn-sm btn-outline" data-action="preview">
+                        <i class="fas fa-eye"></i> Preview
+                    </button>
+                    <button class="btn btn-sm btn-primary" data-action="execute">
+                        <i class="fas fa-play"></i> Test Run
+                    </button>
+                    <button class="btn btn-sm btn-outline" data-action="edit">
+                        <i class="fas fa-edit"></i> Edit
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Card Testing Detection Workflow -->
+            <div class="workflow-item" data-workflow-id="WF-006">
+                <div class="workflow-icon">
+                    <i class="fas fa-credit-card text-secondary"></i>
+                </div>
+                <div class="workflow-info">
+                    <div class="workflow-header">
+                        <h5 class="fw-bold mb-1">Card Testing Pattern Auto-Response</h5>
+                        <span class="badge badge-success">Active</span>
+                        <span class="badge badge-info ms-2">Transaction Fraud</span>
+                    </div>
+                    <p class="text-muted small mb-2">Detects and automatically blocks card testing attacks using velocity checks, IP analysis, and BIN pattern recognition.</p>
+                    <div class="workflow-meta small text-muted">
+                        <span><i class="fas fa-user me-1"></i> Created by: senior_analyst</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-calendar me-1"></i> Updated: Feb 12, 2026</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="fas fa-play-circle me-1"></i> Executed 218 times</span>
+                    </div>
+                </div>
+                <div class="workflow-actions">
+                    <button class="btn btn-sm btn-outline" data-action="preview">
+                        <i class="fas fa-eye"></i> Preview
+                    </button>
+                    <button class="btn btn-sm btn-primary" data-action="execute">
+                        <i class="fas fa-play"></i> Test Run
+                    </button>
+                    <button class="btn btn-sm btn-outline" data-action="edit">
+                        <i class="fas fa-edit"></i> Edit
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Pagination -->
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+            <div class="text-muted">
+                <select class="form-select form-select-sm d-inline-block w-auto me-2">
+                    <option>6 per page</option>
+                    <option>12 per page</option>
+                    <option>24 per page</option>
+                </select>
+                Showing 1-6 of 18 workflows
+            </div>
+            <div>
+                <button class="btn btn-sm btn-outline me-2" disabled>
+                    <i class="fas fa-chevron-left"></i> Previous
+                </button>
+                <button class="btn btn-sm btn-primary me-1">1</button>
+                <button class="btn btn-sm btn-outline me-1">2</button>
+                <button class="btn btn-sm btn-outline me-1">3</button>
+                <button class="btn btn-sm btn-outline">
+                    Next <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Visual Workflow Builder Section -->
+    <div class="content-grid mt-3">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-magic"></i> Visual Workflow Builder</div>
+                <div class="panel-actions">
+                    <button class="btn btn-sm btn-outline">
+                        <i class="fas fa-undo"></i> Undo
+                    </button>
+                    <button class="btn btn-sm btn-outline">
+                        <i class="fas fa-redo"></i> Redo
+                    </button>
+                    <button class="btn btn-sm btn-success" id="saveWorkflow">
+                        <i class="fas fa-save"></i> Save Workflow
+                    </button>
+                </div>
+            </div>
+            <div class="workflow-builder">
+                <div class="builder-sidebar">
+                    <h6 class="fw-bold mb-3">Available Components</h6>
+                    <div class="builder-component" draggable="true" data-type="trigger">
+                        <i class="fas fa-bolt me-2 text-warning"></i> Trigger Event
+                    </div>
+                    <div class="builder-component" draggable="true" data-type="condition">
+                        <i class="fas fa-code-branch me-2 text-info"></i> Condition Check
+                    </div>
+                    <div class="builder-component" draggable="true" data-type="action">
+                        <i class="fas fa-bolt me-2 text-primary"></i> Automated Action
+                    </div>
+                    <div class="builder-component" draggable="true" data-type="assignment">
+                        <i class="fas fa-user-tag me-2 text-success"></i> Assign to Analyst
+                    </div>
+                    <div class="builder-component" draggable="true" data-type="notification">
+                        <i class="fas fa-bell me-2 text-secondary"></i> Send Notification
+                    </div>
+                    <div class="builder-component" draggable="true" data-type="delay">
+                        <i class="fas fa-clock me-2 text-muted"></i> Wait/Delay
+                    </div>
+                    <div class="builder-component" draggable="true" data-type="api-call">
+                        <i class="fas fa-cloud me-2 text-info"></i> External API Call
+                    </div>
+                    <div class="builder-component" draggable="true" data-type="decision">
+                        <i class="fas fa-question-circle me-2 text-warning"></i> Decision Point
+                    </div>
+                </div>
+                <div class="builder-canvas" id="workflowCanvas">
+                    <h6 class="fw-bold mb-3">Workflow: High-Risk Transaction Auto-Escalation</h6>
+                    <div class="workflow-step completed">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <div class="fw-bold">Trigger: Risk Score > 85</div>
+                            <small class="text-muted">When transaction risk assessment exceeds threshold</small>
+                        </div>
+                    </div>
+                    <div class="workflow-connector"></div>
+                    <div class="workflow-step active">
+                        <div class="step-number">2</div>
+                        <div class="step-content">
+                            <div class="fw-bold">Condition: Business Hours?</div>
+                            <small class="text-muted">Check if current time is within analyst working hours</small>
+                        </div>
+                    </div>
+                    <div class="workflow-connector"></div>
+                    <div class="workflow-step">
+                        <div class="step-number">3a</div>
+                        <div class="step-content">
+                            <div class="fw-bold">Assign to Senior Analyst</div>
+                            <small class="text-muted">Route to available senior fraud team member</small>
+                        </div>
+                    </div>
+                    <div class="workflow-step">
+                        <div class="step-number">3b</div>
+                        <div class="step-content">
+                            <div class="fw-bold">Send SMS to On-Call</div>
+                            <small class="text-muted">Notify on-call analyst via SMS with case details</small>
+                        </div>
+                    </div>
+                    <div class="workflow-connector"></div>
+                    <div class="workflow-step">
+                        <div class="step-number">4</div>
+                        <div class="step-content">
+                            <div class="fw-bold">Wait 15 Minutes</div>
+                            <small class="text-muted">Allow time for analyst acknowledgment</small>
+                        </div>
+                    </div>
+                    <div class="workflow-connector"></div>
+                    <div class="workflow-step">
+                        <div class="step-number">5</div>
+                        <div class="step-content">
+                            <div class="fw-bold">Escalate to Manager</div>
+                            <small class="text-muted">If unacknowledged, escalate to fraud manager</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 pt-3 border-top">
+                <h6 class="fw-bold mb-3">Workflow Configuration</h6>
+                <div class="content-grid">
+                    <div>
+                        <label class="form-label fw-bold">Workflow Name</label>
+                        <input type="text" class="form-control" value="High-Risk Transaction Auto-Escalation">
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Trigger Condition</label>
+                        <select class="form-select">
+                            <option>Risk Score Threshold</option>
+                            <option>Transaction Amount</option>
+                            <option>Geographic Location</option>
+                            <option>Velocity Pattern</option>
+                            <option>Time of Day</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Priority Level</label>
+                        <select class="form-select">
+                            <option>Critical</option>
+                            <option selected>High</option>
+                            <option>Medium</option>
+                            <option>Low</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Assigned Team</label>
+                        <select class="form-select">
+                            <option>Senior Fraud Analysts</option>
+                            <option selected>Fraud Investigation Team</option>
+                            <option>Compliance Officers</option>
+                            <option>Executive Review Board</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">SLA (Minutes)</label>
+                        <input type="number" class="form-control" value="15">
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Escalation Path</label>
+                        <select class="form-select">
+                            <option>Analyst → Senior → Manager</option>
+                            <option selected>Analyst → Manager → Director</option>
+                            <option>Direct to Manager</option>
+                            <option>Custom Path</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="autoEscalate" checked>
+                        <label class="form-check-label fw-bold" for="autoEscalate">
+                            Auto-escalate if SLA is breached
+                        </label>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="notifyStakeholders" checked>
+                        <label class="form-check-label fw-bold" for="notifyStakeholders">
+                            Notify stakeholders on workflow completion
+                        </label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="logAllSteps" checked>
+                        <label class="form-check-label fw-bold" for="logAllSteps">
+                            Log all workflow steps for audit trail
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-chart-bar"></i> Workflow Performance Analytics</div>
+            </div>
+            <div style="height: 250px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                <div class="text-center">
+                    <i class="fas fa-chart-line" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                    <p class="mb-0">Workflow efficiency metrics and SLA compliance</p>
+                    <small class="text-muted">Cases processed, avg. handling time, escalation rate</small>
+                </div>
+            </div>
+            <div class="mt-4">
+                <h6 class="fw-bold mb-3">Top Performing Workflows</h6>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-bolt text-warning me-2"></i> High-Risk Transaction Auto-Escalation</span>
+                        <span class="badge badge-success">98.2% Success</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-credit-card text-secondary me-2"></i> Card Testing Pattern Auto-Response</span>
+                        <span class="badge badge-success">96.7% Success</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-clock text-info me-2"></i> After-Hours Critical Alert Routing</span>
+                        <span class="badge badge-info">94.1% Success</span>
+                    </li>
+                </ul>
+            </div>
+            <div class="mt-4 pt-3 border-top">
+                <h6 class="fw-bold mb-3">Key Performance Indicators</h6>
+                <div class="content-grid">
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-success">1h 18m</div>
+                        <small class="text-muted">Avg. Time Saved/Case</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-primary">96.4%</div>
+                        <small class="text-muted">Workflow Success Rate</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-info">15.2m</div>
+                        <small class="text-muted">Avg. Handling Time</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-warning">3.6%</div>
+                        <small class="text-muted">Escalation Rate</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Execution History & Monitoring -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-history"></i> Workflow Execution History</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline">
+                    <i class="fas fa-redo"></i> Refresh
+                </button>
+                <button class="btn btn-sm btn-outline">
+                    <i class="fas fa-download"></i> Export CSV
+                </button>
+            </div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Workflow</th>
+                        <th>Case ID</th>
+                        <th>Trigger</th>
+                        <th>Status</th>
+                        <th>Duration</th>
+                        <th>Outcome</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>2026-02-18 14:22:18</td>
+                        <td>High-Risk Transaction</td>
+                        <td>CASE-9876</td>
+                        <td>Risk Score: 92</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>1h 24m</td>
+                        <td>Blocked</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>2026-02-18 13:45:09</td>
+                        <td>After-Hours Alert</td>
+                        <td>CASE-9875</td>
+                        <td>Critical Alert</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>42m</td>
+                        <td>Approved</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>2026-02-18 12:30:55</td>
+                        <td>High-Risk Transaction</td>
+                        <td>CASE-9874</td>
+                        <td>Risk Score: 88</td>
+                        <td><span class="badge badge-warning">Escalated</span></td>
+                        <td>3h 15m</td>
+                        <td>Pending Review</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>2026-02-18 11:17:33</td>
+                        <td>Card Testing Pattern</td>
+                        <td>CASE-9873</td>
+                        <td>Velocity Pattern</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>8m</td>
+                        <td>Auto-Blocked</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>2026-02-18 10:05:22</td>
+                        <td>Geographic Anomaly</td>
+                        <td>CASE-9872</td>
+                        <td>Impossible Travel</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>22m</td>
+                        <td>Blocked</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>2026-02-18 09:42:15</td>
+                        <td>Compliance Evidence</td>
+                        <td>CASE-9871</td>
+                        <td>Case Resolved</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>3m</td>
+                        <td>Evidence Archived</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+            <div class="text-muted">Showing 1-6 of 3,247 executions</div>
+            <div>
+                <button class="btn btn-sm btn-outline me-2">Previous</button>
+                <button class="btn btn-sm btn-primary">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions & Templates -->
+    <div class="content-grid mt-3">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-bolt"></i> Quick Actions</div>
+            </div>
+            <div class="content-grid">
+                <div class="border rounded p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>Create New Workflow</h6>
+                    </div>
+                    <p class="text-muted small mb-2">Start from scratch or use a template to build a new automated workflow</p>
+                    <button class="btn btn-sm btn-primary w-100" data-bs-toggle="modal" data-bs-target="#newWorkflowModal">
+                        <i class="fas fa-plus"></i> Create Workflow
+                    </button>
+                </div>
+                <div class="border rounded p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fas fa-copy text-info me-2"></i>Duplicate Workflow</h6>
+                    </div>
+                    <p class="text-muted small mb-2">Create a custom variant of an existing workflow for specialized use cases</p>
+                    <select class="form-select form-select-sm mb-2">
+                        <option>Select workflow to duplicate...</option>
+                        <option>High-Risk Transaction Auto-Escalation</option>
+                        <option>After-Hours Critical Alert Routing</option>
+                        <option>Card Testing Pattern Auto-Response</option>
+                    </select>
+                    <button class="btn btn-sm btn-outline w-100">
+                        <i class="fas fa-copy"></i> Create Duplicate
+                    </button>
+                </div>
+                <div class="border rounded p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="fw-bold mb-0"><i class="fas fa-share-alt text-warning me-2"></i>Export/Share</h6>
+                    </div>
+                    <p class="text-muted small mb-2">Export workflows for backup, sharing with other teams, or audit purposes</p>
+                    <button class="btn btn-sm btn-outline w-100 mb-2">
+                        <i class="fas fa-file-export"></i> Export as JSON
+                    </button>
+                    <button class="btn btn-sm btn-outline w-100">
+                        <i class="fas fa-envelope"></i> Email to Team
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-book"></i> Workflow Templates</div>
+            </div>
+            <div class="mt-3">
+                <h6 class="fw-bold mb-3">Pre-Built Templates</h6>
+                <div class="list-group">
+                    <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold">High-Risk Transaction Escalation</div>
+                            <small class="text-muted">Auto-route high-risk cases with SMS escalation</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline">Use Template</button>
+                    </a>
+                    <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold">After-Hours Alert Routing</div>
+                            <small class="text-muted">Route critical alerts to on-call staff</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline">Use Template</button>
+                    </a>
+                    <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold">Compliance Evidence Collection</div>
+                            <small class="text-muted">Auto-gather audit trail for regulatory reports</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline">Use Template</button>
+                    </a>
+                    <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold">Card Testing Auto-Response</div>
+                            <small class="text-muted">Detect and block card testing attacks</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline">Use Template</button>
+                    </a>
+                </div>
+                <div class="mt-4">
+                    <button class="btn btn-primary w-100">
+                        <i class="fas fa-book"></i> View All Templates
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compliance & Audit Trail -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-shield-alt"></i> Compliance & Audit Trail</div>
+        </div>
+        <div class="content-grid">
+            <div class="flex-fill">
+                <h6 class="fw-bold mb-3">Regulatory Alignment</h6>
+                <ul class="compliance-item">
+                    <li><i class="fas fa-check-circle text-success me-2"></i> FFIEC CAT - Automated control testing and documentation</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> PCI DSS Requirement 12.10 - Incident response automation</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> GDPR Article 30 - Automated records of processing activities</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> SOX Section 404 - Automated internal controls documentation</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> Central Bank Circular 1112 (Philippines) - Automated fraud reporting</li>
+                </ul>
+            </div>
+            <div class="text-center" style="min-width: 200px;">
+                <div class="mb-3">
+                    <span class="badge badge-success status-compliant fs-5">COMPLIANT</span>
+                </div>
+                <button class="btn btn-success w-100 mb-2">
+                    <i class="fas fa-file-pdf"></i> Generate Compliance Package
+                </button>
+                <button class="btn btn-outline w-100">
+                    <i class="fas fa-certificate"></i> Verify Workflow Integrity
+                </button>
+            </div>
+        </div>
+        <div class="mt-4 pt-3 border-top">
+            <h6 class="fw-bold mb-3">Audit Trail Summary (Last 30 Days)</h6>
+            <div class="content-grid">
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-primary">3,247</div>
+                    <small class="text-muted">Workflow Executions Logged</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-success">100%</div>
+                    <small class="text-muted">Step Logging Integrity</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-info">7 Years</div>
+                    <small class="text-muted">Retention Period</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-warning">0</div>
+                    <small class="text-muted">Unauthorized Modifications</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

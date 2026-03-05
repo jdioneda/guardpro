@@ -1,0 +1,888 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+    <!-- MAIN CONTENT AREA -->
+<div class="main-container">
+    <div class="dashboard-content">
+        
+        <!-- FRAUD RISK REPORTS MONITORING PAGE -->
+        <div id="page-risk-reports" class="page active">
+            <div class="page-header">
+                <h1 class="page-title"><i class="fas fa-chart-bar"></i> Fraud Risk Reports Monitoring</h1>
+                <p class="page-subtitle">Comprehensive graphical analytics and reporting for fraud risk trends, patterns, and performance metrics. Real-time dashboards with drill-down capabilities for executive and operational insights.</p>
+            </div>
+            
+            <!-- Report Configuration Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-sliders-h"></i> Report Configuration</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="resetReportFilters">
+                            <i class="fas fa-undo"></i> Reset
+                        </button>
+                        <button class="btn btn-sm btn-primary" id="generateReport">
+                            <i class="fas fa-play"></i> Generate Report
+                        </button>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div>
+                        <label class="form-label fw-bold">Report Type</label>
+                        <select class="form-select" id="reportType">
+                            <option value="executive">Executive Summary</option>
+                            <option value="operational" selected>Operational Analytics</option>
+                            <option value="compliance">Compliance & Audit</option>
+                            <option value="trend">Trend Analysis</option>
+                            <option value="geographic">Geographic Risk</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Time Range</label>
+                        <select class="form-select" id="reportPeriod">
+                            <option value="24h">Last 24 Hours</option>
+                            <option value="7d" selected>Last 7 Days</option>
+                            <option value="30d">Last 30 Days</option>
+                            <option value="90d">Last 90 Days</option>
+                            <option value="custom">Custom Range</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Risk Category</label>
+                        <select class="form-select" id="riskCategory">
+                            <option value="all">All Categories</option>
+                            <option value="transaction">Transaction Fraud</option>
+                            <option value="account">Account Takeover</option>
+                            <option value="identity">Identity Theft</option>
+                            <option value="merchant">Merchant Fraud</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Geographic Scope</label>
+                        <select class="form-select" id="geoScope">
+                            <option value="global">Global</option>
+                            <option value="region">Regional</option>
+                            <option value="country">Country-Specific</option>
+                            <option value="custom">Custom Selection</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-3 d-flex justify-content-end gap-2">
+                    <button class="btn btn-outline" id="saveReportConfig">
+                        <i class="fas fa-bookmark"></i> Save Configuration
+                    </button>
+                    <button class="btn btn-primary" id="runReport">
+                        <i class="fas fa-chart-line"></i> Run Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Executive Summary Cards -->
+            <div class="content-grid mt-3">
+                <div class="panel text-center p-4 status-card">
+                    <div class="display-4 fw-bold text-primary mb-2" id="totalTransactions">1,847,293</div>
+                    <div class="fs-5 fw-bold">Transactions Analyzed</div>
+                    <div class="mt-2 text-muted small">Last 7 days</div>
+                    <div class="mt-3">
+                        <span class="badge badge-info">View Details</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card warning">
+                    <div class="display-4 fw-bold text-warning mb-2" id="flaggedTransactions">12,847</div>
+                    <div class="fs-5 fw-bold">Flagged for Review</div>
+                    <div class="mt-2 text-muted small">0.69% of total volume</div>
+                    <div class="mt-3">
+                        <span class="badge badge-warning">Review Required</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card critical">
+                    <div class="display-4 fw-bold text-danger mb-2" id="confirmedFraud">1,247</div>
+                    <div class="fs-5 fw-bold">Confirmed Fraud Cases</div>
+                    <div class="mt-2 text-muted small">0.067% fraud rate</div>
+                    <div class="mt-3">
+                        <span class="badge badge-critical">Action Required</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card operational">
+                    <div class="display-4 fw-bold text-success mb-2" id="fraudPrevented">$2,847,500</div>
+                    <div class="fs-5 fw-bold">Fraud Prevented</div>
+                    <div class="mt-2 text-muted small">Estimated value protected</div>
+                    <div class="mt-3">
+                        <span class="badge badge-success">ROI: 847%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Risk Visualization: Interactive Chart -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-chart-area"></i> Fraud Risk Trends Over Time</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="toggleChartView">
+                            <i class="fas fa-expand"></i> Full Screen
+                        </button>
+                        <button class="btn btn-sm btn-outline" id="exportChart">
+                            <i class="fas fa-download"></i> Export PNG
+                        </button>
+                    </div>
+                </div>
+                <div style="height: 400px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark); position: relative;">
+                    <!-- Placeholder for Chart.js or similar library -->
+                    <div class="text-center">
+                        <i class="fas fa-chart-area" style="font-size: 4rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                        <p class="mb-0 fw-bold">Fraud Risk Score Trends</p>
+                        <p class="text-muted small">Daily average risk scores with confidence intervals</p>
+                        <div class="mt-3 d-flex justify-content-center gap-4 small">
+                            <div><i class="fas fa-circle text-primary me-1"></i> Avg Risk Score</div>
+                            <div><i class="fas fa-circle text-success me-1"></i> Fraud Rate</div>
+                            <div><i class="fas fa-circle text-warning me-1"></i> False Positive Rate</div>
+                            <div><i class="fas fa-circle text-danger me-1"></i> Critical Alerts</div>
+                        </div>
+                    </div>
+                    <!-- In production: Canvas element for Chart.js would render here -->
+                    <!-- <canvas id="riskTrendChart"></canvas> -->
+                </div>
+                <div class="mt-4">
+                    <h5 class="mb-3">Key Insights</h5>
+                    <div class="content-grid">
+                        <div class="border rounded p-3">
+                            <h6 class="fw-bold mb-2"><i class="fas fa-arrow-up text-danger me-2"></i>Risk Spike Detected</h6>
+                            <p class="text-muted small mb-0">Feb 14-16: 34% increase in high-risk transactions from Southeast Asia. Correlated with new fraud ring activity.</p>
+                        </div>
+                        <div class="border rounded p-3">
+                            <h6 class="fw-bold mb-2"><i class="fas fa-arrow-down text-success me-2"></i>Improvement Noted</h6>
+                            <p class="text-muted small mb-0">Feb 10-13: False positive rate decreased by 18% after rule optimization. Customer experience improved.</p>
+                        </div>
+                        <div class="border rounded p-3">
+                            <h6 class="fw-bold mb-2"><i class="fas fa-exclamation-triangle text-warning me-2"></i>Pattern Alert</h6>
+                            <p class="text-muted small mb-0">Weekend activity shows 2.3x higher fraud rates. Consider adjusting weekend monitoring thresholds.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Geographic Risk Distribution Map -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-globe"></i> Geographic Risk Distribution</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="toggleMapView">
+                            <i class="fas fa-expand"></i> Full Screen
+                        </button>
+                        <button class="btn btn-sm btn-outline" id="exportMap">
+                            <i class="fas fa-download"></i> Export Image
+                        </button>
+                    </div>
+                </div>
+                <div style="height: 400px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark); position: relative;">
+                    <!-- Placeholder for interactive map library -->
+                    <div class="text-center">
+                        <i class="fas fa-map-marked-alt" style="font-size: 4rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                        <p class="mb-0 fw-bold">Global Fraud Risk Heatmap</p>
+                        <p class="text-muted small">Risk scores by country with transaction volume overlay</p>
+                        <div class="mt-3 d-flex justify-content-center gap-3 small">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #10b981; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>Low Risk</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #eab308; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>Medium Risk</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #f97316; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>High Risk</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #ef4444; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>Critical Risk</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- In production: Map container for Leaflet/Mapbox would render here -->
+                    <!-- <div id="riskMap"></div> -->
+                </div>
+                <div class="mt-4">
+                    <h5 class="mb-3">Top Risk Countries</h5>
+                    <div style="overflow-x: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Country</th>
+                                    <th>Risk Score</th>
+                                    <th>Transactions</th>
+                                    <th>Fraud Rate</th>
+                                    <th>Trend (7d)</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Nigeria (NG)</strong></td>
+                                    <td><span class="badge badge-critical">94</span></td>
+                                    <td>23,847</td>
+                                    <td>6.8%</td>
+                                    <td><span class="text-danger"><i class="fas fa-arrow-up"></i> +23%</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">Drill Down</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Thailand (TH)</strong></td>
+                                    <td><span class="badge badge-warning">78</span></td>
+                                    <td>42,156</td>
+                                    <td>3.2%</td>
+                                    <td><span class="text-warning"><i class="fas fa-arrow-up"></i> +12%</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">Drill Down</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Philippines (PH)</strong></td>
+                                    <td><span class="badge badge-warning">72</span></td>
+                                    <td>38,247</td>
+                                    <td>2.8%</td>
+                                    <td><span class="text-success"><i class="fas fa-arrow-down"></i> -8%</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">Drill Down</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Vietnam (VN)</strong></td>
+                                    <td><span class="badge badge-info">58</span></td>
+                                    <td>27,847</td>
+                                    <td>1.9%</td>
+                                    <td><span class="text-muted"><i class="fas fa-minus"></i> 0%</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">Drill Down</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Singapore (SG)</strong></td>
+                                    <td><span class="badge badge-success">22</span></td>
+                                    <td>44,512</td>
+                                    <td>0.4%</td>
+                                    <td><span class="text-success"><i class="fas fa-arrow-down"></i> -3%</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">Drill Down</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fraud Pattern Analysis -->
+            <div class="content-grid mt-3">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-brain"></i> AI-Powered Pattern Detection</div>
+                    </div>
+                    <div class="alert alert-info mb-3">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-robot me-2"></i>Machine Learning Insights</h6>
+                        <p class="mb-0 small">Our AI engine has identified 3 emerging fraud patterns in the last 7 days with 89% confidence score. Recommended actions included.</p>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Detected Fraud Patterns</h6>
+                        <ul class="mb-4">
+                            <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Velocity Attack Pattern:</strong> 12 accounts showing 300%+ transaction frequency increase within 2-hour windows</li>
+                            <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Geographic Impossibility:</strong> 8 users with transactions in multiple countries within 2 hours (impossible travel)</li>
+                            <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Device Fingerprint Rotation:</strong> 23 users accessing from new devices after 6+ months of consistent usage</li>
+                            <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Merchant Category Shift:</strong> 15 users suddenly transacting in high-risk categories after low-risk history</li>
+                            <li><i class="fas fa-circle text-info me-2"></i> <strong>Time Pattern Anomaly:</strong> 31 users active during unusual hours (2-5 AM local time) with elevated risk scores</li>
+                        </ul>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary" id="runDeepPatternAnalysis">
+                                <i class="fas fa-search"></i> Run Deep Pattern Analysis
+                            </button>
+                            <button class="btn btn-outline" id="exportPatternReport">
+                                <i class="fas fa-file-export"></i> Export Pattern Report
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-chart-pie"></i> Fraud Type Distribution</div>
+                    </div>
+                    <div style="height: 250px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                        <div class="text-center">
+                            <i class="fas fa-chart-pie" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                            <p class="mb-0">Fraud type distribution by category</p>
+                            <small class="text-muted">Transaction fraud, account takeover, identity theft, merchant fraud</small>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-around text-center small">
+                        <div>
+                            <div class="fw-bold text-danger">342</div>
+                            <div class="text-muted">Transaction Fraud</div>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-warning">293</div>
+                            <div class="text-muted">Account Takeover</div>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-info">487</div>
+                            <div class="text-muted">Identity Theft</div>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-success">125</div>
+                            <div class="text-muted">Merchant Fraud</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance Metrics & SLA Compliance -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-tachometer-alt"></i> Detection Performance Metrics</div>
+                </div>
+                <div class="content-grid">
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-success">94.7%</div>
+                        <small class="text-muted">Detection Accuracy</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-info">12.3%</div>
+                        <small class="text-muted">False Positive Rate</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-primary">1.8m</div>
+                        <small class="text-muted">Avg. Detection Time</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-warning">98.4%</div>
+                        <small class="text-muted">SLA Compliance</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-danger">0.067%</div>
+                        <small class="text-muted">Overall Fraud Rate</small>
+                    </div>
+                    <div class="text-center p-3 border rounded">
+                        <div class="display-6 fw-bold text-success">$2.8M</div>
+                        <small class="text-muted">Fraud Prevented</small>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <h6 class="fw-bold mb-3">Model Performance Trends</h6>
+                    <div style="height: 200px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                        <div class="text-center">
+                            <i class="fas fa-chart-line" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                            <p class="mb-0">Detection accuracy and false positive rate over time</p>
+                            <small class="text-muted">Model performance metrics with confidence intervals</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Export & Scheduling -->
+            <div class="content-grid mt-3">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-file-export"></i> Export Options</div>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Available Formats</h6>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-pdf me-2"></i>Export as PDF (Executive Summary)
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-csv me-2"></i>Export as CSV (Raw Data)
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-excel me-2"></i>Export as Excel (Pivot Tables)
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-powerpoint me-2"></i>Export as PowerPoint (Presentation)
+                            </button>
+                        </div>
+                        <div class="mt-4 pt-3 border-top">
+                            <h6 class="fw-bold mb-3">Scheduled Reports</h6>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="dailyReport" checked>
+                                <label class="form-check-label" for="dailyReport">
+                                    Daily Executive Summary (8:00 AM UTC)
+                                </label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="weeklyReport" checked>
+                                <label class="form-check-label" for="weeklyReport">
+                                    Weekly Operational Report (Monday 9:00 AM UTC)
+                                </label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="monthlyReport">
+                                <label class="form-check-label" for="monthlyReport">
+                                    Monthly Compliance Report (1st of month)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-share-alt"></i> Share & Collaborate</div>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Distribution Options</h6>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Email Recipients</label>
+                            <div class="input-group">
+                                <input type="email" class="form-control" placeholder="Enter email addresses">
+                                <button class="btn btn-outline" type="button">
+                                    <i class="fas fa-plus"></i> Add
+                                </button>
+                            </div>
+                            <small class="text-muted">Separate multiple emails with commas</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Access Level</label>
+                            <select class="form-select">
+                                <option>View Only</option>
+                                <option selected>View & Comment</option>
+                                <option>Full Access</option>
+                            </select>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary">
+                                <i class="fas fa-envelope"></i> Email Report
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-link"></i> Generate Shareable Link
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-users"></i> Share with Team Workspace
+                            </button>
+                        </div>
+                        <div class="mt-4 pt-3 border-top">
+                            <h6 class="fw-bold mb-3">Recent Shares</h6>
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold small">Executive Summary - Feb 16</div>
+                                        <small class="text-muted">Sent to: compliance@quantech.international</small>
+                                    </div>
+                                    <span class="badge bg-success">Delivered</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold small">Operational Report - Feb 15</div>
+                                        <small class="text-muted">Shared with: Fraud Investigation Team</small>
+                                    </div>
+                                    <span class="badge bg-info">Viewed</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold small">Compliance Package - Feb 14</div>
+                                        <small class="text-muted">Sent to: auditor@external-firm.com</small>
+                                    </div>
+                                    <span class="badge bg-success">Delivered</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compliance & Audit Trail -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-shield-alt"></i> Compliance & Audit Trail</div>
+                </div>
+                <div class="content-grid">
+                    <div class="flex-fill">
+                        <h6 class="fw-bold mb-3">Regulatory Alignment</h6>
+                        <ul class="compliance-item">
+                            <li><i class="fas fa-check-circle text-success me-2"></i> FFIEC CAT - Fraud risk reporting and monitoring requirements</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> PCI DSS Requirement 12.10 - Incident response reporting</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> GDPR Article 30 - Records of fraud processing activities</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> SOX Section 404 - Internal controls over fraud detection</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> Central Bank Circular 1112 (Philippines) - Fraud reporting requirements</li>
+                        </ul>
+                    </div>
+                    <div class="text-center" style="min-width: 200px;">
+                        <div class="mb-3">
+                            <span class="badge badge-success status-compliant fs-5">COMPLIANT</span>
+                        </div>
+                        <button class="btn btn-success w-100 mb-2">
+                            <i class="fas fa-file-pdf"></i> Generate Compliance Package
+                        </button>
+                        <button class="btn btn-outline w-100">
+                            <i class="fas fa-certificate"></i> Verify Report Integrity
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <h6 class="fw-bold mb-3">Report Audit Summary (Last 30 Days)</h6>
+                    <div class="content-grid">
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-primary">247</div>
+                            <small class="text-muted">Reports Generated</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-success">100%</div>
+                            <small class="text-muted">Report Logging Integrity</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-info">7 Years</div>
+                            <small class="text-muted">Retention Period</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-warning">0</div>
+                            <small class="text-muted">Unauthorized Access Attempts</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

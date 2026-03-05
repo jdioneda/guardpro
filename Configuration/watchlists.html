@@ -1,0 +1,1252 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+      /* Watchlists & Blacklists Page Styles */
+.watchlist-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.watchlist-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.25rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid var(--accent-corporate);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.watchlist-item:hover {
+    transform: translateX(4px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.watchlist-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+.watchlist-info {
+    flex: 1;
+    min-width: 0;
+}
+.watchlist-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+}
+.watchlist-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+.watchlist-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 140px;
+}
+
+#watchlistEntriesTable tr.critical {
+    border-left: 3px solid #ef4444;
+}
+#watchlistEntriesTable tr.warning {
+    border-left: 3px solid #f97316;
+}
+#watchlistEntriesTable tr.info {
+    border-left: 3px solid #3b82f6;
+}
+#watchlistEntriesTable tr.success {
+    border-left: 3px solid #10b981;
+}
+
+.bulk-action-bar {
+    position: sticky;
+    top: 0;
+    background: white;
+    padding: 1rem;
+    border-bottom: 2px solid var(--accent-corporate);
+    z-index: 100;
+    display: none;
+}
+.bulk-action-bar.active {
+    display: block;
+}
+
+@media (max-width: 768px) {
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+    .watchlist-actions {
+        flex-direction: row;
+        min-width: auto;
+    }
+}  
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+<div class="main-container">
+    <div class="dashboard-content">
+        
+        <!-- WATCHLISTS & BLACKLISTS MONITORING PAGE -->
+        <div id="page-watchlists" class="page active">
+            <div class="page-header">
+                <h1 class="page-title"><i class="fas fa-list"></i> Watchlists & Blacklists Monitoring</h1>
+                <p class="page-subtitle">Manage and monitor entities flagged for enhanced scrutiny. Track matches, analyze risk patterns, and maintain compliance with regulatory watchlist requirements.</p>
+            </div>
+            
+            <!-- Watchlist Management Toolbar -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-tools"></i> Watchlist Management</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="refreshWatchlists">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#newWatchlistModal">
+                            <i class="fas fa-plus"></i> Create Watchlist
+                        </button>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div>
+                        <label class="form-label fw-bold">Search Watchlists</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" id="watchlistSearch" placeholder="Search by name, type, or entity...">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Watchlist Type</label>
+                        <select class="form-select" id="filterWatchlistType">
+                            <option value="all">All Types</option>
+                            <option value="sanctions">Sanctions Lists</option>
+                            <option value="pep">Politically Exposed Persons</option>
+                            <option value="adverse-media">Adverse Media</option>
+                            <option value="internal">Internal Blacklist</option>
+                            <option value="fraud-ring">Fraud Ring Members</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Status</label>
+                        <select class="form-select" id="filterWatchlistStatus">
+                            <option value="all">All Statuses</option>
+                            <option value="active" selected>Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="pending-review">Pending Review</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Sort By</label>
+                        <select class="form-select" id="watchlistSort">
+                            <option value="name">Name (A-Z)</option>
+                            <option value="entries" selected>Most Entries</option>
+                            <option value="created">Recently Created</option>
+                            <option value="updated">Recently Updated</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Executive Summary Cards -->
+            <div class="content-grid mt-3">
+                <div class="panel text-center p-4 status-card">
+                    <div class="display-4 fw-bold text-primary mb-2">24</div>
+                    <div class="fs-5 fw-bold">Active Watchlists</div>
+                    <div class="mt-2 text-muted small">+3 added this month</div>
+                    <div class="mt-3">
+                        <span class="badge badge-info">View Library</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card operational">
+                    <div class="display-4 fw-bold text-success mb-2">12,847</div>
+                    <div class="fs-5 fw-bold">Total Watchlist Entries</div>
+                    <div class="mt-2 text-muted small">Across all active lists</div>
+                    <div class="mt-3">
+                        <span class="badge badge-success">Indexed</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card warning">
+                    <div class="display-4 fw-bold text-warning mb-2">1,247</div>
+                    <div class="fs-5 fw-bold">Matches (30 Days)</div>
+                    <div class="mt-2 text-muted small">Transactions flagged for review</div>
+                    <div class="mt-3">
+                        <span class="badge badge-warning">Review Required</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card critical">
+                    <div class="display-4 fw-bold text-danger mb-2">89</div>
+                    <div class="fs-5 fw-bold">High-Risk Matches</div>
+                    <div class="mt-2 text-muted small">Requiring immediate action</div>
+                    <div class="mt-3">
+                        <span class="badge badge-critical">Action Required</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Watchlist Listings -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-book"></i> Active Watchlists</div>
+                    <div class="panel-actions">
+                        <span class="text-muted small me-3">Showing 1-6 of 24 watchlists</span>
+                        <button class="btn btn-sm btn-outline">
+                            <i class="fas fa-th-large"></i> Grid View
+                        </button>
+                        <button class="btn btn-sm btn-outline active">
+                            <i class="fas fa-list"></i> List View
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Watchlist List View -->
+                <div class="watchlist-list">
+                    <!-- OFAC Sanctions List -->
+                    <div class="watchlist-item" data-watchlist-id="WL-001">
+                        <div class="watchlist-icon">
+                            <i class="fas fa-globe-americas text-danger"></i>
+                        </div>
+                        <div class="watchlist-info">
+                            <div class="watchlist-header">
+                                <h5 class="fw-bold mb-1">OFAC Specially Designated Nationals (SDN)</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Sanctions</span>
+                            </div>
+                            <p class="text-muted small mb-2">U.S. Treasury Department list of individuals and entities subject to economic sanctions. Updated daily with global coverage.</p>
+                            <div class="watchlist-meta small text-muted">
+                                <span><i class="fas fa-users me-1"></i> 8,247 entries</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 18, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-bullseye me-1"></i> 342 matches (30d)</span>
+                            </div>
+                        </div>
+                        <div class="watchlist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Entries
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="match">
+                                <i class="fas fa-search"></i> Run Match
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- PEP Database -->
+                    <div class="watchlist-item" data-watchlist-id="WL-002">
+                        <div class="watchlist-icon">
+                            <i class="fas fa-user-tie text-warning"></i>
+                        </div>
+                        <div class="watchlist-info">
+                            <div class="watchlist-header">
+                                <h5 class="fw-bold mb-1">Politically Exposed Persons (PEP) Database</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">PEP</span>
+                            </div>
+                            <p class="text-muted small mb-2">Global database of politically exposed persons, their families, and close associates. Enhanced due diligence required.</p>
+                            <div class="watchlist-meta small text-muted">
+                                <span><i class="fas fa-users me-1"></i> 2,184 entries</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 15, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-bullseye me-1"></i> 187 matches (30d)</span>
+                            </div>
+                        </div>
+                        <div class="watchlist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Entries
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="match">
+                                <i class="fas fa-search"></i> Run Match
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Internal Fraud Blacklist -->
+                    <div class="watchlist-item" data-watchlist-id="WL-003">
+                        <div class="watchlist-icon">
+                            <i class="fas fa-user-shield text-danger"></i>
+                        </div>
+                        <div class="watchlist-info">
+                            <div class="watchlist-header">
+                                <h5 class="fw-bold mb-1">Internal Fraud Blacklist</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Internal</span>
+                            </div>
+                            <p class="text-muted small mb-2">Proprietary list of users, devices, and entities confirmed for fraudulent activity. Auto-block on match with manual review override.</p>
+                            <div class="watchlist-meta small text-muted">
+                                <span><i class="fas fa-users me-1"></i> 1,247 entries</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 17, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-bullseye me-1"></i> 524 matches (30d)</span>
+                            </div>
+                        </div>
+                        <div class="watchlist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Entries
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="match">
+                                <i class="fas fa-search"></i> Run Match
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Adverse Media Watchlist -->
+                    <div class="watchlist-item" data-watchlist-id="WL-004">
+                        <div class="watchlist-icon">
+                            <i class="fas fa-newspaper text-warning"></i>
+                        </div>
+                        <div class="watchlist-info">
+                            <div class="watchlist-header">
+                                <h5 class="fw-bold mb-1">Adverse Media Watchlist</h5>
+                                <span class="badge badge-warning">Pending Review</span>
+                                <span class="badge badge-info ms-2">Adverse Media</span>
+                            </div>
+                            <p class="text-muted small mb-2">AI-curated list of entities mentioned in negative news sources related to fraud, corruption, or financial crime.</p>
+                            <div class="watchlist-meta small text-muted">
+                                <span><i class="fas fa-users me-1"></i> 847 entries</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 10, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-bullseye me-1"></i> 124 matches (30d)</span>
+                            </div>
+                        </div>
+                        <div class="watchlist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Entries
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="match">
+                                <i class="fas fa-search"></i> Run Match
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Fraud Ring Network -->
+                    <div class="watchlist-item" data-watchlist-id="WL-005">
+                        <div class="watchlist-icon">
+                            <i class="fas fa-sitemap text-danger"></i>
+                        </div>
+                        <div class="watchlist-info">
+                            <div class="watchlist-header">
+                                <h5 class="fw-bold mb-1">Fraud Ring Network Members</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Fraud Ring</span>
+                            </div>
+                            <p class="text-muted small mb-2">Entities identified as part of organized fraud networks through behavioral pattern analysis and network graph detection.</p>
+                            <div class="watchlist-meta small text-muted">
+                                <span><i class="fas fa-users me-1"></i> 322 entries</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 16, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-bullseye me-1"></i> 70 matches (30d)</span>
+                            </div>
+                        </div>
+                        <div class="watchlist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Entries
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="match">
+                                <i class="fas fa-search"></i> Run Match
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- High-Risk Merchant List -->
+                    <div class="watchlist-item" data-watchlist-id="WL-006">
+                        <div class="watchlist-icon">
+                            <i class="fas fa-store text-warning"></i>
+                        </div>
+                        <div class="watchlist-info">
+                            <div class="watchlist-header">
+                                <h5 class="fw-bold mb-1">High-Risk Merchant Watchlist</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Internal</span>
+                            </div>
+                            <p class="text-muted small mb-2">Merchants with elevated fraud rates, chargeback ratios, or suspicious transaction patterns requiring enhanced monitoring.</p>
+                            <div class="watchlist-meta small text-muted">
+                                <span><i class="fas fa-users me-1"></i> 156 entries</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 14, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-bullseye me-1"></i> 0 matches (30d)</span>
+                            </div>
+                        </div>
+                        <div class="watchlist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Entries
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="match">
+                                <i class="fas fa-search"></i> Run Match
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Pagination -->
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                    <div class="text-muted">
+                        <select class="form-select form-select-sm d-inline-block w-auto me-2">
+                            <option>6 per page</option>
+                            <option>12 per page</option>
+                            <option>24 per page</option>
+                        </select>
+                        Showing 1-6 of 24 watchlists
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline me-2" disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="btn btn-sm btn-primary me-1">1</button>
+                        <button class="btn btn-sm btn-outline me-1">2</button>
+                        <button class="btn btn-sm btn-outline me-1">3</button>
+                        <button class="btn btn-sm btn-outline">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Watchlist Match Analytics & Visualization -->
+            <div class="content-grid mt-3">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-chart-line"></i> Match Analytics</div>
+                        <div class="panel-actions">
+                            <select class="form-select form-select-sm" id="matchAnalyticsPeriod">
+                                <option value="7d">Last 7 Days</option>
+                                <option value="30d" selected>Last 30 Days</option>
+                                <option value="90d">Last 90 Days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="height: 300px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                        <div class="text-center">
+                            <i class="fas fa-chart-area" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                            <p class="mb-0">Watchlist match trends over time</p>
+                            <small class="text-muted">Matches by watchlist type, risk level, and resolution status</small>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-center gap-4 small text-muted">
+                        <div><i class="fas fa-circle text-danger me-1"></i> Sanctions Matches</div>
+                        <div><i class="fas fa-circle text-warning me-1"></i> PEP Matches</div>
+                        <div><i class="fas fa-circle text-info me-1"></i> Internal Matches</div>
+                        <div><i class="fas fa-circle text-success me-1"></i> Resolved</div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-brain"></i> AI-Powered Match Insights</div>
+                    </div>
+                    <div class="alert alert-info mb-3">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-robot me-2"></i>Machine Learning Insights</h6>
+                        <p class="mb-0 small">Our AI engine has identified 3 emerging risk patterns in watchlist matches that may indicate coordinated fraud activity.</p>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Detected Match Patterns</h6>
+                        <ul class="mb-4">
+                            <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Geographic Clustering:</strong> 23 matches from same country cluster within 48 hours</li>
+                            <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Velocity Spike:</strong> 12 matches on internal blacklist within 2-hour window</li>
+                            <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Merchant Concentration:</strong> 67% of adverse media matches at single merchant category</li>
+                            <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Device Fingerprint Match:</strong> 8 matches sharing identical device configuration</li>
+                            <li><i class="fas fa-circle text-info me-2"></i> <strong>Time Pattern Anomaly:</strong> 31 matches during unusual hours (2-5 AM local time)</li>
+                        </ul>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary" id="runDeepMatchAnalysis">
+                                <i class="fas fa-search"></i> Run Deep Match Analysis
+                            </button>
+                            <button class="btn btn-outline" id="exportMatchInsights">
+                                <i class="fas fa-file-export"></i> Export Insights Report
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Watchlist Entry Details Table -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-list"></i> Watchlist Entries</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="exportWatchlistEntries">
+                            <i class="fas fa-download"></i> Export CSV
+                        </button>
+                        <button class="btn btn-sm btn-primary" id="bulkAddEntries">
+                            <i class="fas fa-plus"></i> Bulk Add Entries
+                        </button>
+                    </div>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>
+                                    <input type="checkbox" id="selectAllEntries" class="form-check-input">
+                                </th>
+                                <th>Entry ID</th>
+                                <th>Entity Name</th>
+                                <th>Entity Type</th>
+                                <th>Watchlist</th>
+                                <th>Risk Level</th>
+                                <th>Added Date</th>
+                                <th>Source</th>
+                                <th>Matches (30d)</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="watchlistEntriesTable">
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input entry-select" data-entry="ENT-001">
+                                </td>
+                                <td><strong>ENT-001</strong></td>
+                                <td>John A. Smith</td>
+                                <td>Individual</td>
+                                <td><span class="badge badge-danger">OFAC SDN</span></td>
+                                <td><span class="badge badge-critical">Critical</span></td>
+                                <td>2026-01-15</td>
+                                <td>U.S. Treasury</td>
+                                <td>12</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-001">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-001">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input entry-select" data-entry="ENT-002">
+                                </td>
+                                <td><strong>ENT-002</strong></td>
+                                <td>Maria Garcia</td>
+                                <td>Individual</td>
+                                <td><span class="badge badge-warning">PEP Database</span></td>
+                                <td><span class="badge badge-warning">High</span></td>
+                                <td>2026-01-22</td>
+                                <td>Global PEP Source</td>
+                                <td>7</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-002">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-002">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input entry-select" data-entry="ENT-003">
+                                </td>
+                                <td><strong>ENT-003</strong></td>
+                                <td>DEVICE-ABC123</td>
+                                <td>Device Fingerprint</td>
+                                <td><span class="badge badge-info">Internal Blacklist</span></td>
+                                <td><span class="badge badge-warning">High</span></td>
+                                <td>2026-02-01</td>
+                                <td>Fraud Investigation</td>
+                                <td>24</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-003">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-003">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input entry-select" data-entry="ENT-004">
+                                </td>
+                                <td><strong>ENT-004</strong></td>
+                                <td>192.168.1.105</td>
+                                <td>IP Address</td>
+                                <td><span class="badge badge-info">Internal Blacklist</span></td>
+                                <td><span class="badge badge-warning">High</span></td>
+                                <td>2026-02-05</td>
+                                <td>Network Analysis</td>
+                                <td>18</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-004">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-004">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input entry-select" data-entry="ENT-005">
+                                </td>
+                                <td><strong>ENT-005</strong></td>
+                                <td>Global Electronics Ltd</td>
+                                <td>Merchant</td>
+                                <td><span class="badge badge-warning">Adverse Media</span></td>
+                                <td><span class="badge badge-info">Medium</span></td>
+                                <td>2026-02-10</td>
+                                <td>AI News Curation</td>
+                                <td>3</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-005">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-entry="ENT-005">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                    <div class="text-muted">
+                        <select class="form-select form-select-sm d-inline-block w-auto me-2">
+                            <option>5 per page</option>
+                            <option selected>10 per page</option>
+                            <option>25 per page</option>
+                        </select>
+                        Showing 1-5 of 12,847 entries
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline me-2" disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="btn btn-sm btn-primary me-1">1</button>
+                        <button class="btn btn-sm btn-outline me-1">2</button>
+                        <button class="btn btn-sm btn-outline me-1">3</button>
+                        <span class="me-2">...</span>
+                        <button class="btn btn-sm btn-outline me-2">2,570</button>
+                        <button class="btn btn-sm btn-outline">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Geographic Risk Distribution -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-globe"></i> Geographic Risk Distribution</div>
+                </div>
+                <div class="content-grid">
+                    <div class="flex-fill">
+                        <h6 class="fw-bold mb-3">Watchlist Matches by Country</h6>
+                        <div style="height: 250px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                            <div class="text-center">
+                                <i class="fas fa-map-marked-alt" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                                <p class="mb-0">Geographic distribution of watchlist matches</p>
+                                <small class="text-muted">Matches by country with risk scoring overlay</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="min-width: 300px;">
+                        <h6 class="fw-bold mb-3">Top Risk Countries</h6>
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Nigeria (NG)</span>
+                                <span class="badge bg-danger">342 matches</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Thailand (TH)</span>
+                                <span class="badge bg-warning">187 matches</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Philippines (PH)</span>
+                                <span class="badge bg-warning">124 matches</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Vietnam (VN)</span>
+                                <span class="badge bg-info">89 matches</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Indonesia (ID)</span>
+                                <span class="badge bg-info">67 matches</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-outline w-100">
+                            <i class="fas fa-map"></i> View Interactive Map
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Watchlist Rules & Matching Configuration -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-cog"></i> Matching Configuration</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-primary" id="saveMatchingConfig">
+                            <i class="fas fa-save"></i> Save Configuration
+                        </button>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div>
+                        <label class="form-label fw-bold">Match Threshold</label>
+                        <select class="form-select" id="matchThreshold">
+                            <option value="exact">Exact Match Only</option>
+                            <option value="fuzzy" selected>Fuzzy Match (85%+ similarity)</option>
+                            <option value="loose">Loose Match (70%+ similarity)</option>
+                        </select>
+                        <small class="text-muted">Determines how closely entity names must match watchlist entries</small>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Entity Types to Check</label>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="checkUsers" checked>
+                                <label class="form-check-label" for="checkUsers">Users</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="checkDevices" checked>
+                                <label class="form-check-label" for="checkDevices">Devices</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="checkIPs" checked>
+                                <label class="form-check-label" for="checkIPs">IP Addresses</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="checkPhones">
+                                <label class="form-check-label" for="checkPhones">Phone Numbers</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="checkEmails">
+                                <label class="form-check-label" for="checkEmails">Email Addresses</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="checkMerchants" checked>
+                                <label class="form-check-label" for="checkMerchants">Merchants</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Auto-Action on Match</label>
+                        <select class="form-select" id="autoAction">
+                            <option value="none">No Auto-Action (Manual Review)</option>
+                            <option value="flag" selected>Flag for Review</option>
+                            <option value="block">Auto-Block Transaction</option>
+                            <option value="escalate">Escalate to Senior Analyst</option>
+                        </select>
+                        <small class="text-muted">Action taken when watchlist match is detected</small>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Match Notification</label>
+                        <select class="form-select" id="matchNotification">
+                            <option value="none">No Notification</option>
+                            <option value="email" selected>Email Alert</option>
+                            <option value="sms">SMS Alert</option>
+                            <option value="both">Email + SMS Alert</option>
+                        </select>
+                        <small class="text-muted">How analysts are notified of watchlist matches</small>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="realTimeMatching" checked>
+                        <label class="form-check-label fw-bold" for="realTimeMatching">
+                            Enable Real-Time Matching
+                        </label>
+                        <small class="text-muted d-block mt-1">Check transactions against watchlists during authorization flow</small>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="batchMatching" checked>
+                        <label class="form-check-label fw-bold" for="batchMatching">
+                            Enable Batch Matching
+                        </label>
+                        <small class="text-muted d-block mt-1">Run scheduled batch checks against all active transactions</small>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="auditAllMatches" checked>
+                        <label class="form-check-label fw-bold" for="auditAllMatches">
+                            Audit All Match Decisions
+                        </label>
+                        <small class="text-muted d-block mt-1">Log all match reviews and analyst decisions for compliance</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compliance & Audit Trail -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-shield-alt"></i> Compliance & Audit Trail</div>
+                </div>
+                <div class="content-grid">
+                    <div class="flex-fill">
+                        <h6 class="fw-bold mb-3">Regulatory Alignment</h6>
+                        <ul class="compliance-item">
+                            <li><i class="fas fa-check-circle text-success me-2"></i> FFIEC CAT - Watchlist monitoring and sanctions compliance</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> PCI DSS Requirement 12.8 - Service provider monitoring</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> GDPR Article 30 - Records of watchlist processing activities</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> SOX Section 404 - Internal controls over watchlist management</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> OFAC Compliance - Sanctions screening requirements</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> FATF Recommendations - Beneficial ownership identification</li>
+                        </ul>
+                    </div>
+                    <div class="text-center" style="min-width: 200px;">
+                        <div class="mb-3">
+                            <span class="badge badge-success status-compliant fs-5">COMPLIANT</span>
+                        </div>
+                        <button class="btn btn-success w-100 mb-2">
+                            <i class="fas fa-file-pdf"></i> Generate Compliance Package
+                        </button>
+                        <button class="btn btn-outline w-100">
+                            <i class="fas fa-certificate"></i> Verify Watchlist Integrity
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <h6 class="fw-bold mb-3">Watchlist Audit Summary (Last 30 Days)</h6>
+                    <div class="content-grid">
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-primary">1,247</div>
+                            <small class="text-muted">Watchlist Matches Logged</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-success">100%</div>
+                            <small class="text-muted">Match Logging Integrity</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-info">7 Years</div>
+                            <small class="text-muted">Retention Period</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-warning">0</div>
+                            <small class="text-muted">Unauthorized Modifications</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions & Bulk Operations -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-bolt"></i> Quick Actions</div>
+                </div>
+                <div class="content-grid">
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>Add Entry to Watchlist</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Manually add a new entity to an existing watchlist</p>
+                        <select class="form-select form-select-sm mb-2">
+                            <option>Select watchlist...</option>
+                            <option>OFAC SDN</option>
+                            <option>PEP Database</option>
+                            <option>Internal Blacklist</option>
+                        </select>
+                        <button class="btn btn-sm btn-primary w-100">
+                            <i class="fas fa-plus"></i> Add Entry
+                        </button>
+                    </div>
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-copy text-info me-2"></i>Bulk Import Entries</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Import multiple entries from CSV or JSON file</p>
+                        <button class="btn btn-sm btn-outline w-100 mb-2">
+                            <i class="fas fa-file-import"></i> Upload File
+                        </button>
+                        <button class="btn btn-sm btn-outline w-100">
+                            <i class="fas fa-download"></i> Download Template
+                        </button>
+                    </div>
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-share-alt text-warning me-2"></i>Export Watchlist</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Export watchlist entries for external analysis or sharing</p>
+                        <button class="btn btn-sm btn-outline w-100 mb-2">
+                            <i class="fas fa-file-export"></i> Export as CSV
+                        </button>
+                        <button class="btn btn-sm btn-outline w-100">
+                            <i class="fas fa-envelope"></i> Email to Compliance Team
+                        </button>
+                    </div>
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-sync-alt text-primary me-2"></i>Refresh External Lists</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Force refresh of external watchlists (OFAC, PEP, etc.)</p>
+                        <button class="btn btn-sm btn-outline w-100">
+                            <i class="fas fa-redo"></i> Refresh All External Lists
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    
+    
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

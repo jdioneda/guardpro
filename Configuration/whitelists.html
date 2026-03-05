@@ -1,0 +1,1226 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+    
+ <!-- MAIN CONTENT AREA -->
+<div class="main-container">
+    <div class="dashboard-content">
+        
+        <!-- MERCHANT WHITELISTS MONITORING PAGE -->
+        <div id="page-whitelists" class="page active">
+            <div class="page-header">
+                <h1 class="page-title"><i class="fas fa-check-circle"></i> Merchant Whitelists Monitoring</h1>
+                <p class="page-subtitle">Manage and monitor trusted merchants with reduced fraud scrutiny. Track whitelist performance, analyze transaction patterns, and maintain compliance with risk management policies.</p>
+            </div>
+            
+            <!-- Whitelist Management Toolbar -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-tools"></i> Whitelist Management</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="refreshWhitelists">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#newWhitelistModal">
+                            <i class="fas fa-plus"></i> Create Whitelist
+                        </button>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div>
+                        <label class="form-label fw-bold">Search Whitelists</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" id="whitelistSearch" placeholder="Search by name, merchant, or category...">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Whitelist Type</label>
+                        <select class="form-select" id="filterWhitelistType">
+                            <option value="all">All Types</option>
+                            <option value="premium">Premium Partners</option>
+                            <option value="verified">Verified Merchants</option>
+                            <option value="low-risk">Low-Risk Categories</option>
+                            <option value="internal">Internal Trusted</option>
+                            <option value="regulatory">Regulatory Approved</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Status</label>
+                        <select class="form-select" id="filterWhitelistStatus">
+                            <option value="all">All Statuses</option>
+                            <option value="active" selected>Active</option>
+                            <option value="pending-review">Pending Review</option>
+                            <option value="suspended">Suspended</option>
+                            <option value="expired">Expired</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Sort By</label>
+                        <select class="form-select" id="whitelistSort">
+                            <option value="name">Name (A-Z)</option>
+                            <option value="transactions" selected>Most Transactions</option>
+                            <option value="created">Recently Created</option>
+                            <option value="updated">Recently Updated</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Executive Summary Cards -->
+            <div class="content-grid mt-3">
+                <div class="panel text-center p-4 status-card">
+                    <div class="display-4 fw-bold text-primary mb-2">18</div>
+                    <div class="fs-5 fw-bold">Active Whitelists</div>
+                    <div class="mt-2 text-muted small">+2 added this month</div>
+                    <div class="mt-3">
+                        <span class="badge badge-info">View Library</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card operational">
+                    <div class="display-4 fw-bold text-success mb-2">3,247</div>
+                    <div class="fs-5 fw-bold">Whitelisted Merchants</div>
+                    <div class="mt-2 text-muted small">Across all active lists</div>
+                    <div class="mt-3">
+                        <span class="badge badge-success">Verified</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card">
+                    <div class="display-4 fw-bold text-info mb-2">847,293</div>
+                    <div class="fs-5 fw-bold">Transactions Processed</div>
+                    <div class="mt-2 text-muted small">Through whitelisted merchants (30d)</div>
+                    <div class="mt-3">
+                        <span class="badge badge-info">Low Risk</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card">
+                    <div class="display-4 fw-bold text-success mb-2">0.03%</div>
+                    <div class="fs-5 fw-bold">False Positive Rate</div>
+                    <div class="mt-2 text-muted small">For whitelisted merchant transactions</div>
+                    <div class="mt-3">
+                        <span class="badge badge-success">Excellent</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Whitelist Listings with Graphical Representation -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-book"></i> Active Merchant Whitelists</div>
+                    <div class="panel-actions">
+                        <span class="text-muted small me-3">Showing 1-6 of 18 whitelists</span>
+                        <button class="btn btn-sm btn-outline">
+                            <i class="fas fa-th-large"></i> Grid View
+                        </button>
+                        <button class="btn btn-sm btn-outline active">
+                            <i class="fas fa-list"></i> List View
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Whitelist List View with Visual Indicators -->
+                <div class="whitelist-list">
+                    <!-- Premium Partner Whitelist -->
+                    <div class="whitelist-item" data-whitelist-id="WL-001">
+                        <div class="whitelist-icon">
+                            <i class="fas fa-crown text-warning"></i>
+                        </div>
+                        <div class="whitelist-info">
+                            <div class="whitelist-header">
+                                <h5 class="fw-bold mb-1">Premium Partner Network</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Premium</span>
+                            </div>
+                            <p class="text-muted small mb-2">Top-tier merchants with established trust relationships, low fraud history, and high transaction volumes. Enhanced monitoring with reduced friction.</p>
+                            <div class="whitelist-meta small text-muted">
+                                <span><i class="fas fa-store me-1"></i> 247 merchants</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 17, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-exchange-alt me-1"></i> 342,847 transactions (30d)</span>
+                            </div>
+                            <!-- Visual Risk Indicator -->
+                            <div class="mt-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="small text-muted">Risk Score:</span>
+                                    <div class="progress flex-grow-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: 8%" aria-valuenow="8" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <span class="badge badge-success">8/100</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="whitelist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Merchants
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="analyze">
+                                <i class="fas fa-chart-line"></i> Analyze
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Verified Merchant Whitelist -->
+                    <div class="whitelist-item" data-whitelist-id="WL-002">
+                        <div class="whitelist-icon">
+                            <i class="fas fa-certificate text-success"></i>
+                        </div>
+                        <div class="whitelist-info">
+                            <div class="whitelist-header">
+                                <h5 class="fw-bold mb-1">Verified Merchant Program</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Verified</span>
+                            </div>
+                            <p class="text-muted small mb-2">Merchants who have completed enhanced due diligence, KYC verification, and maintain clean fraud records for 12+ months.</p>
+                            <div class="whitelist-meta small text-muted">
+                                <span><i class="fas fa-store me-1"></i> 1,842 merchants</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 15, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-exchange-alt me-1"></i> 287,456 transactions (30d)</span>
+                            </div>
+                            <!-- Visual Risk Indicator -->
+                            <div class="mt-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="small text-muted">Risk Score:</span>
+                                    <div class="progress flex-grow-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: 12%" aria-valuenow="12" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <span class="badge badge-success">12/100</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="whitelist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Merchants
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="analyze">
+                                <i class="fas fa-chart-line"></i> Analyze
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Low-Risk Category Whitelist -->
+                    <div class="whitelist-item" data-whitelist-id="WL-003">
+                        <div class="whitelist-icon">
+                            <i class="fas fa-shield-alt text-info"></i>
+                        </div>
+                        <div class="whitelist-info">
+                            <div class="whitelist-header">
+                                <h5 class="fw-bold mb-1">Low-Risk Merchant Categories</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Category-Based</span>
+                            </div>
+                            <p class="text-muted small mb-2">Merchants in inherently low-risk categories (groceries, utilities, government services) with standardized fraud prevention controls.</p>
+                            <div class="whitelist-meta small text-muted">
+                                <span><i class="fas fa-store me-1"></i> 847 merchants</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 14, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-exchange-alt me-1"></i> 156,234 transactions (30d)</span>
+                            </div>
+                            <!-- Visual Risk Indicator -->
+                            <div class="mt-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="small text-muted">Risk Score:</span>
+                                    <div class="progress flex-grow-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: 15%" aria-valuenow="15" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <span class="badge badge-success">15/100</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="whitelist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Merchants
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="analyze">
+                                <i class="fas fa-chart-line"></i> Analyze
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Internal Trusted Whitelist -->
+                    <div class="whitelist-item" data-whitelist-id="WL-004">
+                        <div class="whitelist-icon">
+                            <i class="fas fa-user-shield text-primary"></i>
+                        </div>
+                        <div class="whitelist-info">
+                            <div class="whitelist-header">
+                                <h5 class="fw-bold mb-1">Internal Trusted Partners</h5>
+                                <span class="badge badge-warning">Pending Review</span>
+                                <span class="badge badge-info ms-2">Internal</span>
+                            </div>
+                            <p class="text-muted small mb-2">Proprietary list of merchants with exceptional fraud prevention practices, direct integration with our risk systems, and executive approval.</p>
+                            <div class="whitelist-meta small text-muted">
+                                <span><i class="fas fa-store me-1"></i> 89 merchants</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 10, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-exchange-alt me-1"></i> 42,847 transactions (30d)</span>
+                            </div>
+                            <!-- Visual Risk Indicator -->
+                            <div class="mt-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="small text-muted">Risk Score:</span>
+                                    <div class="progress flex-grow-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: 5%" aria-valuenow="5" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <span class="badge badge-success">5/100</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="whitelist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Merchants
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="analyze">
+                                <i class="fas fa-chart-line"></i> Analyze
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Regulatory Approved Whitelist -->
+                    <div class="whitelist-item" data-whitelist-id="WL-005">
+                        <div class="whitelist-icon">
+                            <i class="fas fa-balance-scale text-success"></i>
+                        </div>
+                        <div class="whitelist-info">
+                            <div class="whitelist-header">
+                                <h5 class="fw-bold mb-1">Regulatory Approved Entities</h5>
+                                <span class="badge badge-success">Active</span>
+                                <span class="badge badge-info ms-2">Regulatory</span>
+                            </div>
+                            <p class="text-muted small mb-2">Government agencies, central banks, and regulated financial institutions with mandatory transaction processing requirements.</p>
+                            <div class="whitelist-meta small text-muted">
+                                <span><i class="fas fa-store me-1"></i> 156 merchants</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 12, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-exchange-alt me-1"></i> 18,947 transactions (30d)</span>
+                            </div>
+                            <!-- Visual Risk Indicator -->
+                            <div class="mt-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="small text-muted">Risk Score:</span>
+                                    <div class="progress flex-grow-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: 3%" aria-valuenow="3" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <span class="badge badge-success">3/100</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="whitelist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Merchants
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="analyze">
+                                <i class="fas fa-chart-line"></i> Analyze
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Emerging Merchant Whitelist -->
+                    <div class="whitelist-item" data-whitelist-id="WL-006">
+                        <div class="whitelist-icon">
+                            <i class="fas fa-seedling text-info"></i>
+                        </div>
+                        <div class="whitelist-info">
+                            <div class="whitelist-header">
+                                <h5 class="fw-bold mb-1">Emerging Merchant Program</h5>
+                                <span class="badge badge-info">Trial</span>
+                                <span class="badge badge-info ms-2">Pilot</span>
+                            </div>
+                            <p class="text-muted small mb-2">New merchants in growth phase with promising fraud metrics, under enhanced monitoring with graduated trust building.</p>
+                            <div class="whitelist-meta small text-muted">
+                                <span><i class="fas fa-store me-1"></i> 66 merchants</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-calendar me-1"></i> Updated: Feb 16, 2026</span>
+                                <span class="mx-2">•</span>
+                                <span><i class="fas fa-exchange-alt me-1"></i> 8,247 transactions (30d)</span>
+                            </div>
+                            <!-- Visual Risk Indicator -->
+                            <div class="mt-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="small text-muted">Risk Score:</span>
+                                    <div class="progress flex-grow-1" style="height: 6px;">
+                                        <div class="progress-bar bg-warning" role="progressbar" style="width: 28%" aria-valuenow="28" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <span class="badge badge-warning">28/100</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="whitelist-actions">
+                            <button class="btn btn-sm btn-outline" data-action="view">
+                                <i class="fas fa-eye"></i> View Merchants
+                            </button>
+                            <button class="btn btn-sm btn-primary" data-action="analyze">
+                                <i class="fas fa-chart-line"></i> Analyze
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-action="edit">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Pagination -->
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                    <div class="text-muted">
+                        <select class="form-select form-select-sm d-inline-block w-auto me-2">
+                            <option>6 per page</option>
+                            <option>12 per page</option>
+                            <option>24 per page</option>
+                        </select>
+                        Showing 1-6 of 18 whitelists
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline me-2" disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="btn btn-sm btn-primary me-1">1</button>
+                        <button class="btn btn-sm btn-outline me-1">2</button>
+                        <button class="btn btn-sm btn-outline me-1">3</button>
+                        <button class="btn btn-sm btn-outline">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Graphical Representation: Whitelist Performance Analytics -->
+            <div class="content-grid mt-3">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-chart-line"></i> Whitelist Performance Metrics</div>
+                        <div class="panel-actions">
+                            <select class="form-select form-select-sm" id="whitelistAnalyticsPeriod">
+                                <option value="7d">Last 7 Days</option>
+                                <option value="30d" selected>Last 30 Days</option>
+                                <option value="90d">Last 90 Days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="height: 300px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                        <div class="text-center">
+                            <i class="fas fa-chart-area" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                            <p class="mb-0">Whitelist transaction volume and fraud rate trends</p>
+                            <small class="text-muted">Volume by whitelist type, fraud rate comparison, false positive reduction</small>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-center gap-4 small text-muted">
+                        <div><i class="fas fa-circle text-success me-1"></i> Transaction Volume</div>
+                        <div><i class="fas fa-circle text-info me-1"></i> Fraud Rate</div>
+                        <div><i class="fas fa-circle text-warning me-1"></i> False Positives</div>
+                        <div><i class="fas fa-circle text-primary me-1"></i> Risk Score</div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-brain"></i> AI-Powered Whitelist Insights</div>
+                    </div>
+                    <div class="alert alert-success mb-3">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-robot me-2"></i>Machine Learning Insights</h6>
+                        <p class="mb-0 small">Our AI engine has identified 3 opportunities to optimize whitelist criteria that could reduce false positives by an estimated 18% while maintaining fraud detection efficacy.</p>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Detected Optimization Opportunities</h6>
+                        <ul class="mb-4">
+                            <li class="mb-2"><i class="fas fa-circle text-success me-2"></i> <strong>Premium Partner Expansion:</strong> 12 verified merchants qualify for premium tier based on 6-month performance</li>
+                            <li class="mb-2"><i class="fas fa-circle text-info me-2"></i> <strong>Category Refinement:</strong> Grocery category shows 0.01% fraud rate - consider expanding low-risk criteria</li>
+                            <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Geographic Pattern:</strong> Philippine merchants show 23% lower fraud rates - review regional weighting</li>
+                            <li class="mb-2"><i class="fas fa-circle text-primary me-2"></i> <strong>Velocity Threshold:</strong> Current thresholds may be too conservative for whitelisted merchants</li>
+                            <li><i class="fas fa-circle text-success me-2"></i> <strong>Device Trust:</strong> Whitelisted merchants show 94% consistent device usage - consider device-based trust scoring</li>
+                        </ul>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary" id="runWhitelistOptimization">
+                                <i class="fas fa-cog"></i> Run Whitelist Optimization Analysis
+                            </button>
+                            <button class="btn btn-outline" id="exportWhitelistInsights">
+                                <i class="fas fa-file-export"></i> Export Insights Report
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Merchant Entry Details Table -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-list"></i> Whitelisted Merchants</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="exportMerchantEntries">
+                            <i class="fas fa-download"></i> Export CSV
+                        </button>
+                        <button class="btn btn-sm btn-primary" id="bulkAddMerchants">
+                            <i class="fas fa-plus"></i> Bulk Add Merchants
+                        </button>
+                    </div>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>
+                                    <input type="checkbox" id="selectAllMerchants" class="form-check-input">
+                                </th>
+                                <th>Merchant ID</th>
+                                <th>Merchant Name</th>
+                                <th>Category</th>
+                                <th>Whitelist</th>
+                                <th>Risk Score</th>
+                                <th>Added Date</th>
+                                <th>Transactions (30d)</th>
+                                <th>Fraud Rate</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="whitelistMerchantsTable">
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input merchant-select" data-merchant="MERCH-001">
+                                </td>
+                                <td><strong>MERCH-001</strong></td>
+                                <td>Luxury Watch Store PH</td>
+                                <td>Jewelry & Luxury</td>
+                                <td><span class="badge badge-warning">Premium Partner</span></td>
+                                <td><span class="badge badge-success">8</span></td>
+                                <td>2026-01-15</td>
+                                <td>1,247</td>
+                                <td>0.02%</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-001">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-001">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input merchant-select" data-merchant="MERCH-002">
+                                </td>
+                                <td><strong>MERCH-002</strong></td>
+                                <td>Global Electronics Hub</td>
+                                <td>Electronics</td>
+                                <td><span class="badge badge-info">Verified</span></td>
+                                <td><span class="badge badge-success">12</span></td>
+                                <td>2026-01-22</td>
+                                <td>3,847</td>
+                                <td>0.05%</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-002">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-002">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input merchant-select" data-merchant="MERCH-003">
+                                </td>
+                                <td><strong>MERCH-003</strong></td>
+                                <td>Manila Grocery Chain</td>
+                                <td>Groceries & Dining</td>
+                                <td><span class="badge badge-info">Low-Risk Category</span></td>
+                                <td><span class="badge badge-success">5</span></td>
+                                <td>2026-02-01</td>
+                                <td>8,247</td>
+                                <td>0.01%</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-003">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-003">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input merchant-select" data-merchant="MERCH-004">
+                                </td>
+                                <td><strong>MERCH-004</strong></td>
+                                <td>Central Bank of PH</td>
+                                <td>Government Services</td>
+                                <td><span class="badge badge-success">Regulatory</span></td>
+                                <td><span class="badge badge-success">2</span></td>
+                                <td>2025-11-10</td>
+                                <td>247</td>
+                                <td>0.00%</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-004">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-004">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input merchant-select" data-merchant="MERCH-005">
+                                </td>
+                                <td><strong>MERCH-005</strong></td>
+                                <td>Shangri-La EDSA</td>
+                                <td>Travel & Hospitality</td>
+                                <td><span class="badge badge-warning">Premium Partner</span></td>
+                                <td><span class="badge badge-success">9</span></td>
+                                <td>2026-02-10</td>
+                                <td>1,847</td>
+                                <td>0.03%</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-005">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-merchant="MERCH-005">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                    <div class="text-muted">
+                        <select class="form-select form-select-sm d-inline-block w-auto me-2">
+                            <option>5 per page</option>
+                            <option selected>10 per page</option>
+                            <option>25 per page</option>
+                        </select>
+                        Showing 1-5 of 3,247 whitelisted merchants
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline me-2" disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="btn btn-sm btn-primary me-1">1</button>
+                        <button class="btn btn-sm btn-outline me-1">2</button>
+                        <button class="btn btn-sm btn-outline me-1">3</button>
+                        <span class="me-2">...</span>
+                        <button class="btn btn-sm btn-outline me-2">650</button>
+                        <button class="btn btn-sm btn-outline">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Geographic Distribution Visualization -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-globe"></i> Geographic Distribution of Whitelisted Merchants</div>
+                </div>
+                <div class="content-grid">
+                    <div class="flex-fill">
+                        <h6 class="fw-bold mb-3">Whitelisted Merchants by Country</h6>
+                        <div style="height: 250px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                            <div class="text-center">
+                                <i class="fas fa-map-marked-alt" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                                <p class="mb-0">Geographic distribution of whitelisted merchants</p>
+                                <small class="text-muted">Merchants by country with transaction volume overlay</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="min-width: 300px;">
+                        <h6 class="fw-bold mb-3">Top Countries by Whitelist Coverage</h6>
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Philippines (PH)</span>
+                                <span class="badge bg-success">1,847 merchants</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Singapore (SG)</span>
+                                <span class="badge bg-success">847 merchants</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Thailand (TH)</span>
+                                <span class="badge bg-info">487 merchants</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Malaysia (MY)</span>
+                                <span class="badge bg-info">247 merchants</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Vietnam (VN)</span>
+                                <span class="badge bg-warning">124 merchants</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-outline w-100">
+                            <i class="fas fa-map"></i> View Interactive Map
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Whitelist Rules & Configuration -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-cog"></i> Whitelist Configuration</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-primary" id="saveWhitelistConfig">
+                            <i class="fas fa-save"></i> Save Configuration
+                        </button>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div>
+                        <label class="form-label fw-bold">Auto-Whitelist Threshold</label>
+                        <select class="form-select" id="autoWhitelistThreshold">
+                            <option value="strict">Strict (Risk Score < 5)</option>
+                            <option value="moderate" selected>Moderate (Risk Score < 15)</option>
+                            <option value="lenient">Lenient (Risk Score < 25)</option>
+                        </select>
+                        <small class="text-muted">Maximum risk score for automatic whitelist consideration</small>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Merchant Categories to Include</label>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="catGroceries" checked>
+                                <label class="form-check-label" for="catGroceries">Groceries & Dining</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="catUtilities" checked>
+                                <label class="form-check-label" for="catUtilities">Utilities & Services</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="catGovernment" checked>
+                                <label class="form-check-label" for="catGovernment">Government Services</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="catElectronics">
+                                <label class="form-check-label" for="catElectronics">Electronics</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="catTravel">
+                                <label class="form-check-label" for="catTravel">Travel & Hospitality</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="catLuxury">
+                                <label class="form-check-label" for="catLuxury">Jewelry & Luxury</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Whitelist Review Frequency</label>
+                        <select class="form-select" id="reviewFrequency">
+                            <option value="monthly">Monthly Review</option>
+                            <option value="quarterly" selected>Quarterly Review</option>
+                            <option value="annual">Annual Review</option>
+                            <option value="continuous">Continuous Monitoring</option>
+                        </select>
+                        <small class="text-muted">How often whitelisted merchants are re-evaluated</small>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Transaction Monitoring Level</label>
+                        <select class="form-select" id="monitoringLevel">
+                            <option value="reduced">Reduced Monitoring (Standard)</option>
+                            <option value="standard" selected>Standard Monitoring</option>
+                            <option value="enhanced">Enhanced Monitoring (High-Value)</option>
+                        </select>
+                        <small class="text-muted">Level of fraud scrutiny applied to whitelisted merchant transactions</small>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="autoPromote" checked>
+                        <label class="form-check-label fw-bold" for="autoPromote">
+                            Auto-Promote High-Performing Merchants
+                        </label>
+                        <small class="text-muted d-block mt-1">Automatically move merchants to higher trust tiers based on performance metrics</small>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="alertOnSuspension" checked>
+                        <label class="form-check-label fw-bold" for="alertOnSuspension">
+                            Alert on Whitelist Suspension
+                        </label>
+                        <small class="text-muted d-block mt-1">Notify compliance team when merchant is removed from whitelist</small>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="auditAllChanges" checked>
+                        <label class="form-check-label fw-bold" for="auditAllChanges">
+                            Audit All Whitelist Modifications
+                        </label>
+                        <small class="text-muted d-block mt-1">Log all whitelist additions, removals, and modifications for compliance</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compliance & Audit Trail -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-shield-alt"></i> Compliance & Audit Trail</div>
+                </div>
+                <div class="content-grid">
+                    <div class="flex-fill">
+                        <h6 class="fw-bold mb-3">Regulatory Alignment</h6>
+                        <ul class="compliance-item">
+                            <li><i class="fas fa-check-circle text-success me-2"></i> FFIEC CAT - Merchant risk assessment and monitoring</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> PCI DSS Requirement 12.8 - Service provider monitoring</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> GDPR Article 30 - Records of whitelist processing activities</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> SOX Section 404 - Internal controls over whitelist management</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> Central Bank Circular 1112 (Philippines) - Merchant due diligence</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> FATF Recommendations - Beneficial ownership verification</li>
+                        </ul>
+                    </div>
+                    <div class="text-center" style="min-width: 200px;">
+                        <div class="mb-3">
+                            <span class="badge badge-success status-compliant fs-5">COMPLIANT</span>
+                        </div>
+                        <button class="btn btn-success w-100 mb-2">
+                            <i class="fas fa-file-pdf"></i> Generate Compliance Package
+                        </button>
+                        <button class="btn btn-outline w-100">
+                            <i class="fas fa-certificate"></i> Verify Whitelist Integrity
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <h6 class="fw-bold mb-3">Whitelist Audit Summary (Last 30 Days)</h6>
+                    <div class="content-grid">
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-primary">3,247</div>
+                            <small class="text-muted">Whitelisted Merchants</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-success">100%</div>
+                            <small class="text-muted">Whitelist Logging Integrity</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-info">7 Years</div>
+                            <small class="text-muted">Retention Period</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-warning">0</div>
+                            <small class="text-muted">Unauthorized Modifications</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions & Bulk Operations -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-bolt"></i> Quick Actions</div>
+                </div>
+                <div class="content-grid">
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-plus-circle text-success me-2"></i>Add Merchant to Whitelist</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Manually add a new merchant to an existing whitelist</p>
+                        <select class="form-select form-select-sm mb-2">
+                            <option>Select whitelist...</option>
+                            <option>Premium Partner Network</option>
+                            <option>Verified Merchant Program</option>
+                            <option>Low-Risk Categories</option>
+                        </select>
+                        <button class="btn btn-sm btn-primary w-100">
+                            <i class="fas fa-plus"></i> Add Merchant
+                        </button>
+                    </div>
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-copy text-info me-2"></i>Bulk Import Merchants</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Import multiple merchants from CSV or JSON file</p>
+                        <button class="btn btn-sm btn-outline w-100 mb-2">
+                            <i class="fas fa-file-import"></i> Upload File
+                        </button>
+                        <button class="btn btn-sm btn-outline w-100">
+                            <i class="fas fa-download"></i> Download Template
+                        </button>
+                    </div>
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-share-alt text-warning me-2"></i>Export Whitelist</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Export whitelist entries for external analysis or sharing</p>
+                        <button class="btn btn-sm btn-outline w-100 mb-2">
+                            <i class="fas fa-file-export"></i> Export as CSV
+                        </button>
+                        <button class="btn btn-sm btn-outline w-100">
+                            <i class="fas fa-envelope"></i> Email to Compliance Team
+                        </button>
+                    </div>
+                    <div class="border rounded p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="fas fa-sync-alt text-primary me-2"></i>Refresh Merchant Data</h6>
+                        </div>
+                        <p class="text-muted small mb-2">Force refresh of merchant risk scores and transaction metrics</p>
+                        <button class="btn btn-sm btn-outline w-100">
+                            <i class="fas fa-redo"></i> Refresh All Merchant Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    
+    
+    
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

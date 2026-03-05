@@ -1,0 +1,971 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+<!-- BATCH PROCESSING PAGE -->
+<div id="page-batch-processing" class="page active">
+    <div class="page-header">
+        <h1 class="page-title"><i class="fas fa-file-csv"></i> Batch Processing</h1>
+        <p class="page-subtitle">Process large volumes of transactions for fraud analysis. Upload files, connect APIs, or enter data manually with comprehensive validation and audit trails.</p>
+    </div>
+    
+    <!-- Processing Method Selection -->
+    <div class="panel">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-cogs"></i> Select Processing Method</div>
+        </div>
+        <div class="content-grid">
+            <div class="border rounded p-4 text-center method-card" data-method="file-upload" style="cursor: pointer;">
+                <div class="mb-3">
+                    <i class="fas fa-file-upload text-primary" style="font-size: 3rem;"></i>
+                </div>
+                <h5 class="fw-bold">File Upload</h5>
+                <p class="text-muted small">CSV, JSON, XML files up to 500MB</p>
+                <span class="badge badge-info">Most Popular</span>
+            </div>
+            <div class="border rounded p-4 text-center method-card" data-method="api-integration" style="cursor: pointer;">
+                <div class="mb-3">
+                    <i class="fas fa-cloud text-success" style="font-size: 3rem;"></i>
+                </div>
+                <h5 class="fw-bold">API Integration</h5>
+                <p class="text-muted small">Real-time batch processing via REST API</p>
+                <span class="badge badge-success">Automated</span>
+            </div>
+            <div class="border rounded p-4 text-center method-card" data-method="manual-entry" style="cursor: pointer;">
+                <div class="mb-3">
+                    <i class="fas fa-keyboard text-warning" style="font-size: 3rem;"></i>
+                </div>
+                <h5 class="fw-bold">Manual Entry</h5>
+                <p class="text-muted small">Enter transactions one by one</p>
+                <span class="badge badge-warning">Quick Test</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Upload Section -->
+    <div id="fileUploadSection" class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-file-upload"></i> File Upload Processing</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline" id="downloadTemplate">
+                    <i class="fas fa-download"></i> Download Template
+                </button>
+            </div>
+        </div>
+        
+        <!-- Upload Area -->
+        <div class="upload-dropzone" id="uploadDropzone">
+            <div class="text-center py-5">
+                <i class="fas fa-cloud-upload-alt text-muted" style="font-size: 4rem; opacity: 0.5;"></i>
+                <h5 class="mt-3 fw-bold">Drag & Drop Files Here</h5>
+                <p class="text-muted">or click to browse</p>
+                <div class="mt-3">
+                    <button class="btn btn-primary" id="browseFiles">
+                        <i class="fas fa-folder-open"></i> Browse Files
+                    </button>
+                    <input type="file" id="fileInput" class="d-none" accept=".csv,.json,.xml">
+                </div>
+                <div class="mt-3 text-muted small">
+                    Supported formats: CSV, JSON, XML | Max size: 500MB | Max rows: 100,000
+                </div>
+            </div>
+        </div>
+
+        <!-- File Validation Options -->
+        <div class="mt-4 pt-4 border-top">
+            <h6 class="fw-bold mb-3"><i class="fas fa-check-circle me-2"></i>Validation Options</h6>
+            <div class="content-grid">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="validateDuplicates" checked>
+                    <label class="form-check-label" for="validateDuplicates">
+                        Check for duplicate transactions
+                    </label>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="validateFormat" checked>
+                    <label class="form-check-label" for="validateFormat">
+                        Validate data format and structure
+                    </label>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="autoApprove" >
+                    <label class="form-check-label" for="autoApprove">
+                        Auto-approve low-risk transactions (< 25 score)
+                    </label>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="createCases" checked>
+                    <label class="form-check-label" for="createCases">
+                        Auto-create cases for high-risk transactions (> 75 score)
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Processing Options -->
+        <div class="mt-4 pt-4 border-top">
+            <h6 class="fw-bold mb-3"><i class="fas fa-sliders-h me-2"></i>Processing Configuration</h6>
+            <div class="content-grid">
+                <div>
+                    <label class="form-label fw-bold">Processing Priority</label>
+                    <select class="form-select" id="processingPriority">
+                        <option value="normal">Normal (Standard Queue)</option>
+                        <option value="high">High (Priority Queue)</option>
+                        <option value="urgent">Urgent (Immediate Processing)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Notification Method</label>
+                    <select class="form-select" id="notificationMethod">
+                        <option value="email">Email Only</option>
+                        <option value="sms">SMS Only</option>
+                        <option value="both" selected>Email + SMS</option>
+                        <option value="none">No Notification</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Batch Name</label>
+                    <input type="text" class="form-control" id="batchName" placeholder="e.g., Daily Transaction Import">
+                </div>
+                <div>
+                    <label class="form-label fw-bold">Reference ID</label>
+                    <input type="text" class="form-control" id="referenceId" placeholder="Optional reference for tracking">
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Progress -->
+        <div class="mt-4 pt-4 border-top d-none" id="uploadProgressSection">
+            <h6 class="fw-bold mb-3"><i class="fas fa-spinner fa-spin me-2"></i>Upload & Processing Progress</h6>
+            <div class="progress mb-3" style="height: 25px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" id="uploadProgressBar" role="progressbar" style="width: 0%;">0%</div>
+            </div>
+            <div class="content-grid">
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-primary" id="totalRecords">0</div>
+                    <small class="text-muted">Total Records</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-success" id="processedRecords">0</div>
+                    <small class="text-muted">Processed</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-warning" id="flaggedRecords">0</div>
+                    <small class="text-muted">Flagged for Review</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-danger" id="errorRecords">0</div>
+                    <small class="text-muted">Errors</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="mt-4 d-flex justify-content-end gap-2">
+            <button class="btn btn-outline" id="clearUpload">
+                <i class="fas fa-trash"></i> Clear
+            </button>
+            <button class="btn btn-primary" id="startProcessing">
+                <i class="fas fa-play"></i> Start Processing
+            </button>
+        </div>
+    </div>
+
+    <!-- API Integration Section -->
+    <div id="apiIntegrationSection" class="panel mt-3 d-none">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-cloud"></i> API Integration</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline" id="testApiConnection">
+                    <i class="fas fa-plug"></i> Test Connection
+                </button>
+            </div>
+        </div>
+        
+        <div class="content-grid">
+            <div>
+                <label class="form-label fw-bold">API Endpoint</label>
+                <input type="text" class="form-control" id="apiEndpoint" value="https://api.quantech.international/v1/batch">
+            </div>
+            <div>
+                <label class="form-label fw-bold">API Key</label>
+                <input type="password" class="form-control" id="apiKey" value="••••••••••••••••">
+            </div>
+            <div>
+                <label class="form-label fw-bold">Request Method</label>
+                <select class="form-select" id="apiMethod">
+                    <option value="POST">POST</option>
+                    <option value="PUT">PUT</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label fw-bold">Content Type</label>
+                <select class="form-select" id="apiContentType">
+                    <option value="application/json">JSON</option>
+                    <option value="application/xml">XML</option>
+                    <option value="text/csv">CSV</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <label class="form-label fw-bold">Request Body (JSON)</label>
+            <textarea class="form-control" id="apiRequestBody" rows="8" placeholder='{"transactions": [...]}'>
+{
+    "batch_id": "BATCH-2026-02-18-001",
+    "transactions": [
+        {
+            "txn_id": "TXN-001",
+            "amount": 5000,
+            "currency": "USD",
+            "country": "US",
+            "merchant": "Online Store",
+            "user_id": "USER-12345"
+        }
+    ],
+    "options": {
+        "validate": true,
+        "create_cases": true,
+        "priority": "normal"
+    }
+}</textarea>
+        </div>
+
+        <div class="mt-4 d-flex justify-content-end gap-2">
+            <button class="btn btn-outline" id="validateApiPayload">
+                <i class="fas fa-check"></i> Validate Payload
+            </button>
+            <button class="btn btn-primary" id="sendApiRequest">
+                <i class="fas fa-paper-plane"></i> Send Request
+            </button>
+        </div>
+
+        <div class="mt-4 p-3 bg-light rounded d-none" id="apiResponseSection">
+            <h6 class="fw-bold mb-2"><i class="fas fa-server me-2"></i>API Response</h6>
+            <pre class="bg-dark text-light p-3 rounded" id="apiResponse" style="max-height: 300px; overflow-y: auto;"></pre>
+        </div>
+    </div>
+
+    <!-- Manual Entry Section -->
+    <div id="manualEntrySection" class="panel mt-3 d-none">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-keyboard"></i> Manual Transaction Entry</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline" id="addMoreRows">
+                    <i class="fas fa-plus"></i> Add Row
+                </button>
+            </div>
+        </div>
+        
+        <div style="overflow-x: auto;">
+            <table class="data-table" id="manualEntryTable">
+                <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Amount</th>
+                        <th>Currency</th>
+                        <th>Country</th>
+                        <th>Merchant</th>
+                        <th>User ID</th>
+                        <th>Date/Time</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><input type="text" class="form-control form-control-sm" value="TXN-MANUAL-001"></td>
+                        <td><input type="number" class="form-control form-control-sm" value="1000"></td>
+                        <td>
+                            <select class="form-select form-select-sm">
+                                <option value="USD" selected>USD</option>
+                                <option value="EUR">EUR</option>
+                                <option value="GBP">GBP</option>
+                                <option value="PHP">PHP</option>
+                            </select>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm">
+                                <option value="US" selected>United States</option>
+                                <option value="NG">Nigeria</option>
+                                <option value="TH">Thailand</option>
+                                <option value="PH">Philippines</option>
+                            </select>
+                        </td>
+                        <td><input type="text" class="form-control form-control-sm" value="Online Store"></td>
+                        <td><input type="text" class="form-control form-control-sm" value="USER-12345"></td>
+                        <td><input type="datetime-local" class="form-control form-control-sm"></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-4 d-flex justify-content-end gap-2">
+            <button class="btn btn-outline" id="clearManualEntries">
+                <i class="fas fa-trash"></i> Clear All
+            </button>
+            <button class="btn btn-primary" id="processManualEntries">
+                <i class="fas fa-play"></i> Process Entries
+            </button>
+        </div>
+    </div>
+
+    <!-- Batch Job History -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-history"></i> Batch Job History</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-outline" id="refreshBatchHistory">
+                    <i class="fas fa-redo"></i> Refresh
+                </button>
+                <button class="btn btn-sm btn-outline" id="exportBatchHistory">
+                    <i class="fas fa-download"></i> Export CSV
+                </button>
+            </div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Batch ID</th>
+                        <th>Batch Name</th>
+                        <th>Method</th>
+                        <th>Records</th>
+                        <th>Submitted</th>
+                        <th>Completed</th>
+                        <th>Status</th>
+                        <th>Success Rate</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="batchHistoryTable">
+                    <tr>
+                        <td><strong>BATCH-2026-02-18-001</strong></td>
+                        <td>Daily Transaction Import</td>
+                        <td><span class="badge badge-info">File Upload</span></td>
+                        <td>5,247</td>
+                        <td>2026-02-18 09:15:22</td>
+                        <td>2026-02-18 09:42:18</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>98.7%</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-18-001">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-18-001">
+                                <i class="fas fa-download"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>BATCH-2026-02-17-003</strong></td>
+                        <td>Weekly Merchant Review</td>
+                        <td><span class="badge badge-success">API</span></td>
+                        <td>1,892</td>
+                        <td>2026-02-17 14:30:05</td>
+                        <td>2026-02-17 14:55:33</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>99.2%</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-17-003">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-17-003">
+                                <i class="fas fa-download"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>BATCH-2026-02-17-002</strong></td>
+                        <td>High-Risk Transaction Review</td>
+                        <td><span class="badge badge-info">File Upload</span></td>
+                        <td>847</td>
+                        <td>2026-02-17 11:17:33</td>
+                        <td>2026-02-17 11:42:15</td>
+                        <td><span class="badge badge-warning">Partial</span></td>
+                        <td>94.3%</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-17-002">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-17-002">
+                                <i class="fas fa-download"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>BATCH-2026-02-17-001</strong></td>
+                        <td>Card Testing Detection</td>
+                        <td><span class="badge badge-success">API</span></td>
+                        <td>3,421</td>
+                        <td>2026-02-17 08:05:22</td>
+                        <td>2026-02-17 08:28:45</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>99.8%</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-17-001">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-17-001">
+                                <i class="fas fa-download"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>BATCH-2026-02-16-005</strong></td>
+                        <td>End-of-Day Processing</td>
+                        <td><span class="badge badge-warning">Manual</span></td>
+                        <td>127</td>
+                        <td>2026-02-16 23:45:15</td>
+                        <td>2026-02-16 23:52:08</td>
+                        <td><span class="badge badge-success">Completed</span></td>
+                        <td>100%</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-16-005">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline" data-batch="BATCH-2026-02-16-005">
+                                <i class="fas fa-download"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+            <div class="text-muted">Showing 1-5 of 247 batch jobs</div>
+            <div>
+                <button class="btn btn-sm btn-outline me-2">Previous</button>
+                <button class="btn btn-sm btn-primary">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Batch Processing Analytics -->
+    <div class="content-grid mt-3">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-chart-line"></i> Processing Performance</div>
+            </div>
+            <div style="height: 250px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                <div class="text-center">
+                    <i class="fas fa-chart-area" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                    <p class="mb-0">Batch processing throughput and success rates</p>
+                    <small class="text-muted">Records processed per hour, error rates, processing time</small>
+                </div>
+            </div>
+            <div class="mt-3 d-flex justify-content-around text-center small">
+                <div>
+                    <div class="fw-bold text-success">12,847</div>
+                    <div class="text-muted">Records/Hour</div>
+                </div>
+                <div>
+                    <div class="fw-bold text-primary">2.3m</div>
+                    <div class="text-muted">Avg. Processing Time</div>
+                </div>
+                <div>
+                    <div class="fw-bold text-info">98.4%</div>
+                    <div class="text-muted">Success Rate</div>
+                </div>
+                <div>
+                    <div class="fw-bold text-warning">1.6%</div>
+                    <div class="text-muted">Error Rate</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-exclamation-triangle"></i> Common Errors & Warnings</div>
+            </div>
+            <div class="mt-3">
+                <ul class="mb-4">
+                    <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Invalid Transaction ID Format:</strong> 47 occurrences (3.2% of errors)</li>
+                    <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Missing Required Fields:</strong> 38 occurrences (2.6% of errors)</li>
+                    <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Duplicate Transaction Detected:</strong> 124 occurrences (8.4% of warnings)</li>
+                    <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Amount Exceeds Threshold:</strong> 89 occurrences (6.1% of warnings)</li>
+                    <li><i class="fas fa-circle text-info me-2"></i> <strong>Geographic Risk Flag:</strong> 213 occurrences (14.5% of flags)</li>
+                </ul>
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary">
+                        <i class="fas fa-file-alt"></i> Generate Error Analysis Report
+                    </button>
+                    <button class="btn btn-outline">
+                        <i class="fas fa-cog"></i> Configure Error Thresholds
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scheduled Batches -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-calendar-alt"></i> Scheduled Batch Jobs</div>
+            <div class="panel-actions">
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#newScheduleModal">
+                    <i class="fas fa-plus"></i> New Schedule
+                </button>
+            </div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Schedule Name</th>
+                        <th>Frequency</th>
+                        <th>Next Run</th>
+                        <th>Last Run</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Daily Transaction Import</strong></td>
+                        <td>Daily at 2:00 AM UTC</td>
+                        <td>2026-02-19 02:00:00</td>
+                        <td>2026-02-18 02:00:00</td>
+                        <td><span class="badge badge-success">Active</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">Edit</button>
+                            <button class="btn btn-sm btn-outline">Run Now</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Weekly Merchant Review</strong></td>
+                        <td>Weekly on Monday 3:00 AM UTC</td>
+                        <td>2026-02-24 03:00:00</td>
+                        <td>2026-02-17 03:00:00</td>
+                        <td><span class="badge badge-success">Active</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">Edit</button>
+                            <button class="btn btn-sm btn-outline">Run Now</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Monthly Compliance Export</strong></td>
+                        <td>Monthly on 1st at 1:00 AM UTC</td>
+                        <td>2026-03-01 01:00:00</td>
+                        <td>2026-02-01 01:00:00</td>
+                        <td><span class="badge badge-success">Active</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">Edit</button>
+                            <button class="btn btn-sm btn-outline">Run Now</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Quarterly Audit Trail</strong></td>
+                        <td>Quarterly on Jan 1, Apr 1, Jul 1, Oct 1</td>
+                        <td>2026-04-01 01:00:00</td>
+                        <td>2026-01-01 01:00:00</td>
+                        <td><span class="badge badge-warning">Paused</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline">Edit</button>
+                            <button class="btn btn-sm btn-success">Activate</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Compliance & Audit Trail -->
+    <div class="panel mt-3">
+        <div class="panel-header">
+            <div class="panel-title"><i class="fas fa-shield-alt"></i> Compliance & Audit Trail</div>
+        </div>
+        <div class="content-grid">
+            <div class="flex-fill">
+                <h6 class="fw-bold mb-3">Regulatory Alignment</h6>
+                <ul class="compliance-item">
+                    <li><i class="fas fa-check-circle text-success me-2"></i> FFIEC CAT - Batch processing controls and documentation</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> PCI DSS Requirement 11.5 - Change detection for batch files</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> GDPR Article 30 - Records of batch processing activities</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> SOX Section 404 - Internal controls over batch processing</li>
+                    <li><i class="fas fa-check-circle text-success me-2"></i> Central Bank Circular 1112 (Philippines) - Transaction monitoring</li>
+                </ul>
+            </div>
+            <div class="text-center" style="min-width: 200px;">
+                <div class="mb-3">
+                    <span class="badge badge-success status-compliant fs-5">COMPLIANT</span>
+                </div>
+                <button class="btn btn-success w-100 mb-2">
+                    <i class="fas fa-file-pdf"></i> Generate Batch Audit Report
+                </button>
+                <button class="btn btn-outline w-100">
+                    <i class="fas fa-certificate"></i> Verify Processing Integrity
+                </button>
+            </div>
+        </div>
+        <div class="mt-4 pt-3 border-top">
+            <h6 class="fw-bold mb-3">Batch Processing Audit Summary (Last 30 Days)</h6>
+            <div class="content-grid">
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-primary">247</div>
+                    <small class="text-muted">Batch Jobs Executed</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-success">1,847,293</div>
+                    <small class="text-muted">Total Records Processed</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-info">98.4%</div>
+                    <small class="text-muted">Processing Success Rate</small>
+                </div>
+                <div class="text-center p-3 border rounded">
+                    <div class="display-6 fw-bold text-warning">0</div>
+                    <small class="text-muted">Unauthorized Batch Jobs</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

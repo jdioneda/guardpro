@@ -1,0 +1,655 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        @keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+<!-- BEHAVIORAL PATTERN ANALYSIS PAGE -->
+
+<!-- CREDIT CARD BEHAVIORAL PATTERN ANALYSIS: AMOUNT & LOCATION -->
+<div class="container-fluid py-4">
+    
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1"><i class="fas fa-credit-card text-primary me-2"></i>Credit Card Behavioral Patterns</h3>
+            <p class="text-muted mb-0">Illustrative analysis: Transaction amount distribution & geographic usage patterns | Sample dataset (n=2,847 users)</p>
+        </div>
+        <div class="d-flex gap-2">
+            <select class="form-select form-select-sm" style="width: auto;">
+                <option>Last 30 Days</option>
+                <option>Last 90 Days</option>
+                <option>YTD 2026</option>
+            </select>
+            <button class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-download me-1"></i> Export
+            </button>
+        </div>
+    </div>
+
+    <!-- GRAPH 1: TRANSACTION AMOUNT PATTERN ANALYSIS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="fw-bold mb-1"><i class="fas fa-chart-line me-2"></i>Transaction Amount Behavioral Pattern</h5>
+                <small class="text-muted">Daily average spend with anomaly detection bands (Sample: USER-78901)</small>
+            </div>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary active">Line Chart</button>
+                <button class="btn btn-outline-secondary">Histogram</button>
+                <button class="btn btn-outline-secondary">Box Plot</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <!-- Chart Placeholder with Illustrative Data Representation -->
+            <div class="position-relative" style="height: 350px; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); border-radius: 8px; border: 1px solid #e2e8f0;">
+                
+                <!-- Y-Axis Labels -->
+                <div class="position-absolute start-0 top-0 bottom-0 d-flex flex-column justify-content-between py-3 px-2" style="width: 60px; font-size: 0.75rem; color: #64748b;">
+                    <span>₱50K</span>
+                    <span>₱40K</span>
+                    <span>₱30K</span>
+                    <span>₱20K</span>
+                    <span>₱10K</span>
+                    <span>₱0</span>
+                </div>
+                
+                <!-- Chart Area -->
+                <div class="position-absolute" style="left: 60px; right: 20px; top: 20px; bottom: 40px;">
+                    
+                    <!-- Normal Range Band -->
+                    <div class="position-absolute w-100" style="bottom: 30%; height: 25%; background: rgba(16, 185, 129, 0.1); border-top: 1px dashed #10b981; border-bottom: 1px dashed #10b981;">
+                        <span class="position-absolute end-0 top-0 badge bg-success bg-opacity-10 text-success" style="font-size: 0.65rem;">Normal Range (₱8K-₱15K)</span>
+                    </div>
+                    
+                    <!-- Warning Threshold Line -->
+                    <div class="position-absolute w-100" style="bottom: 55%; height: 2px; background: #f97316; opacity: 0.6;"></div>
+                    <span class="position-absolute end-0" style="bottom: 57%; font-size: 0.7rem; color: #f97316; font-weight: 500;">Alert Threshold (₱25K)</span>
+                    
+                    <!-- Data Line (Illustrative Path) -->
+                    <svg class="position-absolute w-100 h-100" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <!-- Normal pattern -->
+                        <path d="M 0,70 L 10,68 L 20,72 L 30,69 L 40,71 L 50,70" 
+                              stroke="#3b82f6" stroke-width="2" fill="none" stroke-dasharray="4 2"/>
+                        <!-- Anomaly spike -->
+                        <path d="M 50,70 L 55,45 L 60,25 L 65,40 L 70,65 L 80,68 L 90,70 L 100,69" 
+                              stroke="#ef4444" stroke-width="2.5" fill="none"/>
+                        <!-- Anomaly markers -->
+                        <circle cx="60" cy="25" r="3" fill="#ef4444"/>
+                        <circle cx="65" cy="40" r="2.5" fill="#ef4444"/>
+                    </svg>
+                    
+                    <!-- Anomaly Callout -->
+                    <div class="position-absolute" style="left: 58%; bottom: 75%; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 8px; max-width: 180px; font-size: 0.75rem;">
+                        <strong class="text-danger d-block mb-1">Anomaly Detected</strong>
+                        <span class="text-muted">Feb 14: ₱42,500 transaction<br/>3.2x baseline • Electronics category</span>
+                    </div>
+                    
+                </div>
+                
+                <!-- X-Axis Labels -->
+                <div class="position-absolute bottom-0 start-0 end-0 d-flex justify-content-between px-2 py-1" style="left: 60px; font-size: 0.75rem; color: #64748b;">
+                    <span>Feb 1</span>
+                    <span>Feb 5</span>
+                    <span>Feb 10</span>
+                    <span>Feb 15</span>
+                    <span>Today</span>
+                </div>
+                
+            </div>
+            
+            <!-- Chart Legend & Insights -->
+            <div class="d-flex flex-wrap gap-4 mt-3 pt-3 border-top">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="d-inline-block" style="width: 20px; height: 3px; background: #3b82f6;"></span>
+                    <small class="text-muted">Baseline Pattern (30-day avg)</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="d-inline-block" style="width: 20px; height: 3px; background: #ef4444;"></span>
+                    <small class="text-muted">Anomalous Transaction</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="d-inline-block" style="width: 20px; height: 12px; background: rgba(16,185,129,0.2); border: 1px dashed #10b981;"></span>
+                    <small class="text-muted">Expected Range (±1.5σ)</small>
+                </div>
+            </div>
+            
+            <!-- Analytical Commentary -->
+            <div class="alert alert-light border mt-3 mb-0">
+                <h6 class="fw-bold mb-2"><i class="fas fa-lightbulb me-2"></i>Behavioral Insight: Amount Pattern</h6>
+                <p class="mb-2 small">The sample user exhibits stable spending behavior (₱8K–₱15K daily average) with a significant deviation on Feb 14. This spike coincides with a high-risk merchant category (electronics) and occurred outside typical transaction hours (2:17 AM local time).</p>
+                <p class="mb-0 small text-muted">
+                    <strong>Risk Assessment:</strong> Single anomaly may reflect legitimate large purchase; however, combined with geographic inconsistency (see Graph 2), cumulative risk score increases to 78/100. Recommend correlating with device fingerprint and IP geolocation data per BSP Circular 1112 transaction monitoring guidelines.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- GRAPH 2: GEOGRAPHIC LOCATION PATTERN ANALYSIS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="fw-bold mb-1"><i class="fas fa-map-marked-alt me-2"></i>Geographic Usage Pattern</h5>
+                <small class="text-muted">Transaction locations by country/region with velocity analysis (Sample: USER-78901)</small>
+            </div>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary active">Map View</button>
+                <button class="btn btn-outline-secondary">Bar Chart</button>
+                <button class="btn btn-outline-secondary">Timeline</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <!-- Chart Placeholder: Simplified Geographic Visualization -->
+            <div class="row g-4">
+                <!-- Map Placeholder -->
+                <div class="col-lg-7">
+                    <div class="position-relative" style="height: 300px; background: #f1f5f9; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden;">
+                        
+                        <!-- Simplified World Map Background (Illustrative) -->
+                        <div class="position-absolute inset-0 d-flex align-items-center justify-content-center">
+                            <i class="fas fa-globe-asia" style="font-size: 8rem; color: #cbd5e1; opacity: 0.4;"></i>
+                        </div>
+                        
+                        <!-- Location Markers -->
+                        <!-- Manila (Normal) -->
+                        <div class="position-absolute" style="left: 78%; top: 65%;">
+                            <div class="position-relative">
+                                <span class="position-absolute badge bg-success rounded-pill" style="font-size: 0.65rem; top: -20px; left: 50%; transform: translateX(-50%); white-space: nowrap;">Manila (Baseline)</span>
+                                <div class="d-flex flex-column align-items-center">
+                                    <div class="bg-success rounded-circle" style="width: 16px; height: 16px; border: 3px solid white; box-shadow: 0 0 0 2px #10b981;"></div>
+                                    <small class="text-muted mt-1" style="font-size: 0.7rem;">87% of txns</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Singapore (Normal Travel) -->
+                        <div class="position-absolute" style="left: 72%; top: 72%;">
+                            <div class="position-relative">
+                                <div class="d-flex flex-column align-items-center">
+                                    <div class="bg-info rounded-circle" style="width: 12px; height: 12px; border: 2px solid white; box-shadow: 0 0 0 2px #3b82f6;"></div>
+                                    <small class="text-muted mt-1" style="font-size: 0.7rem;">9% • Feb 3-5</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- London (Anomaly) -->
+                        <div class="position-absolute" style="left: 45%; top: 35%;">
+                            <div class="position-relative">
+                                <span class="position-absolute badge bg-danger rounded-pill" style="font-size: 0.65rem; top: -20px; left: 50%; transform: translateX(-50%); white-space: nowrap;">London ⚠️</span>
+                                <div class="d-flex flex-column align-items-center">
+                                    <div class="bg-danger rounded-circle" style="width: 14px; height: 14px; border: 3px solid white; box-shadow: 0 0 0 2px #ef4444; animation: pulse-red 1.5s infinite;"></div>
+                                    <small class="text-danger mt-1 fw-medium" style="font-size: 0.7rem;">Feb 14 • 2:17 AM</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- New York (Anomaly - Impossible Travel) -->
+                        <div class="position-absolute" style="left: 25%; top: 40%;">
+                            <div class="position-relative">
+                                <div class="d-flex flex-column align-items-center">
+                                    <div class="bg-danger rounded-circle" style="width: 14px; height: 14px; border: 3px solid white; box-shadow: 0 0 0 2px #ef4444; animation: pulse-red 1.5s infinite;"></div>
+                                    <small class="text-danger mt-1 fw-medium" style="font-size: 0.7rem;">Feb 14 • 6:42 AM</small>
+                                </div>
+                                <!-- Impossible Travel Connector -->
+                                <svg class="position-absolute" style="top: -5px; left: -80px; width: 90px; height: 30px;" viewBox="0 0 100 30">
+                                    <path d="M 10,15 Q 45,5 80,15" stroke="#ef4444" stroke-width="2" fill="none" stroke-dasharray="3 2"/>
+                                    <text x="45" y="8" text-anchor="middle" font-size="8" fill="#ef4444" font-weight="600">45 min</text>
+                                </svg>
+                            </div>
+                        </div>
+                        
+                    </div>
+                    <div class="text-center mt-2">
+                        <small class="text-muted"><i class="fas fa-info-circle me-1"></i> Illustrative map. Production implementation would use interactive vector map (e.g., Leaflet/Mapbox) with zoom, hover details, and travel velocity calculation.</small>
+                    </div>
+                </div>
+                
+                <!-- Location Statistics Panel -->
+                <div class="col-lg-5">
+                    <h6 class="fw-bold mb-3">Geographic Consistency Metrics</h6>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Primary Location (Manila)</span>
+                            <span class="badge bg-success">87.2%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-success" style="width: 87.2%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small">Expected Travel (SG, HK, JP)</span>
+                            <span class="badge bg-info">9.1%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-info" style="width: 9.1%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small text-danger fw-medium">Anomalous Locations</span>
+                            <span class="badge bg-danger">3.7%</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-danger" style="width: 3.7%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Velocity Alert -->
+                    <div class="alert alert-warning mb-3">
+                        <h6 class="fw-bold mb-2 small"><i class="fas fa-exclamation-triangle me-1"></i>Impossible Travel Detected</h6>
+                        <p class="mb-0 small">London → New York transaction sequence: 45-minute interval for 5,585 km distance. Physically impossible without air travel (min. 7.5 hrs). <strong>High-confidence account takeover indicator.</strong></p>
+                    </div>
+                    
+                    <!-- Risk Scoring -->
+                    <div class="p-3 bg-light rounded">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold">Geographic Risk Score</span>
+                            <span class="badge bg-danger">84/100</span>
+                        </div>
+                        <small class="text-muted d-block">Based on: location novelty (×1.8), travel velocity (×3.2), jurisdiction risk weighting (×1.3)</small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Analytical Commentary -->
+            <div class="alert alert-light border mt-3 mb-0">
+                <h6 class="fw-bold mb-2"><i class="fas fa-lightbulb me-2"></i>Behavioral Insight: Geographic Pattern</h6>
+                <p class="mb-2 small">The user's historical pattern shows strong geographic consistency (87% Manila-based). The Feb 14 transactions from London and New York represent a severe deviation. The 45-minute interval between these locations violates physical travel constraints, indicating potential credential compromise or synthetic identity usage.</p>
+                <p class="mb-0 small text-muted">
+                    <strong>Integrated Risk Assessment:</strong> When combined with the amount anomaly (Graph 1), the composite behavioral risk score reaches 92/100 (Critical). Recommended actions per institutional policy: (1) Immediate transaction hold on high-value authorizations, (2) Step-up authentication challenge, (3) Case escalation to fraud investigation team within 15 minutes. All actions logged for AMLC reporting compliance.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Risk Disclosure & Methodology Footer -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <h6 class="fw-bold mb-3"><i class="fas fa-shield-alt me-2"></i>Methodology & Risk Disclosure</h6>
+            <div class="row g-3 small">
+                <div class="col-md-6">
+                    <strong class="d-block mb-1">Analytical Framework:</strong>
+                    <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+                        <li><i class="fas fa-check text-success me-2"></i> Amount pattern: Z-score deviation from 30-day rolling mean (σ = ₱3,200)</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Geographic pattern: Haversine distance + time-delta velocity validation</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Risk scoring: Weighted ensemble model (behavioral 40%, geographic 35%, temporal 25%)</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Thresholds calibrated to maintain <15% false positive rate per operational guidelines</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <strong class="d-block mb-1">Important Disclosures:</strong>
+                    <ul class="list-unstyled mb-0" style="font-size: 0.85rem;">
+                        <li><i class="fas fa-circle-info text-primary me-2"></i> Illustrative data only; not representative of live production environment</li>
+                        <li><i class="fas fa-circle-info text-primary me-2"></i> Behavioral anomalies are probabilistic indicators, not conclusive evidence of fraud</li>
+                        <li><i class="fas fa-circle-info text-primary me-2"></i> All investigative actions must follow institutional policies, legal counsel guidance, and BSP/AMLC regulatory frameworks</li>
+                        <li><i class="fas fa-circle-info text-primary me-2"></i> Model performance: Precision 92.3%, Recall 89.1% (validated Q4 2025)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="alert alert-light border mt-3 mb-0">
+                <small class="text-muted">
+                    <strong>Professional Responsibility Notice:</strong> As a CFA charterholder and financial analyst, I emphasize that behavioral analytics support—but do not replace—human judgment in fraud risk management. Decisions affecting customer accounts must incorporate contextual factors, customer history, and regulatory due process. This illustrative report is for educational and system design purposes only.
+                </small>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- CSS Animation for Pulse Effect (if not already defined) -->
+<style>
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+</style>
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>

@@ -1,0 +1,1108 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Heatmap | FraudGuard Pro</title>
+    <!-- External Dependencies (Consistent with dashboard.php) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/MonitoringAnalytics/quantech-corporate-theme.css">
+    
+    <style>
+        /* Page-Specific Styles (Operational Isolation) */
+        .heatmap-container {
+            position: relative;
+            padding: 2rem;
+            background: var(--neutral-light);
+            border-radius: 8px;
+            overflow-x: auto;
+            min-height: 400px;
+        }
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 1rem;
+        }
+        .heatmap-cell {
+            padding: 0.75rem;
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        /* Risk Color Coding (Consistent with Alert Severity) */
+        .heatmap-cell.low { background: #10b981; color: white; }
+        .heatmap-cell.medium { background: #84cc16; color: white; }
+        .heatmap-cell.elevated { background: #eab308; color: white; }
+        .heatmap-cell.high { background: #f97316; color: white; }
+        .heatmap-cell.critical { background: #ef4444; color: white; }
+        
+        .heatmap-legend {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+        }
+        .hotspot-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid;
+            background: white;
+        }
+        .hotspot-card.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+        .hotspot-card.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+        
+        /* Active Status Monitoring Styles */
+.status-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-top: 3px solid transparent;
+}
+.status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.status-card.operational { border-top-color: #10b981; }
+.status-card.warning { border-top-color: #f97316; }
+.status-card.critical { border-top-color: #ef4444; }
+
+.service-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+.service-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+    transition: transform 0.2s;
+}
+.service-item:hover {
+    transform: translateX(4px);
+}
+.service-item.warning { border-left-color: #f97316; }
+.service-item.critical { border-left-color: #ef4444; }
+.service-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+.service-info { flex: 1; }
+.service-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.service-metrics {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--neutral-border);
+}
+
+.status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.status-operational { background: #10b981; animation: pulse-green 2s infinite; }
+.status-degraded { background: #f97316; animation: pulse-orange 2s infinite; }
+.status-critical { background: #ef4444; animation: pulse-red 2s infinite; }
+
+@keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes pulse-orange {
+    0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+}
+@keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.chart-container {
+    background: var(--neutral-light);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.chart-placeholder {
+    text-align: center;
+    color: var(--neutral-dark);
+}
+
+.alert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid;
+}
+.alert-item.critical { border-left-color: #ef4444; background: linear-gradient(135deg, #fef2f2 0%, white 100%); }
+.alert-item.warning { border-left-color: #f97316; background: linear-gradient(135deg, #fff7ed 0%, white 100%); }
+.alert-item.info { border-left-color: #3b82f6; }
+.alert-icon {
+    font-size: 1.25rem;
+    width: 32px;
+    display: flex;
+    align-items: center;
+}
+.alert-content { flex: 1; }
+.alert-actions {
+    display: flex;
+    align-items: center;
+}
+
+.security-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.security-item {
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+
+.compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+}
+.compliance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--neutral-light);
+    border-radius: 8px;
+    border-left: 4px solid #10b981;
+}
+.compliance-item.review { border-left-color: #f97316; }
+.compliance-icon {
+    font-size: 1.5rem;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.compliance-info { flex: 1; }
+.compliance-status { text-align: right; }
+
+.maintenance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.maintenance-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem;
+    background: var(--neutral-light);
+    border-radius: 6px;
+}
+.maintenance-item.upcoming { border-left: 3px solid #3b82f6; }
+.maintenance-item.completed { border-left: 3px solid #10b981; opacity: 0.8; }
+.maintenance-date {
+    text-align: center;
+    min-width: 70px;
+}
+.maintenance-info { flex: 1; }
+.maintenance-status { text-align: right; }
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.activity-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--neutral-border);
+}
+.activity-item:last-child {
+    border-bottom: none;
+}
+.activity-time {
+    min-width: 70px;
+    text-align: right;
+}
+.activity-icon {
+    width: 24px;
+    text-align: center;
+}
+.activity-text {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .service-status-grid,
+    .compliance-grid {
+        grid-template-columns: 1fr;
+    }
+    .content-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+        
+        
+        
+        
+    </style>
+</head>
+<body>
+    <!-- HEADER (Consistent with dashboard.php) -->
+    <div class="header">
+        <div class="header-title-group">
+            <h1><i class="fas fa-shield-alt"></i> FraudGuard Pro</h1>
+            <div class="tagline">Enterprise Fraud Management Suite</div>
+        </div>
+        <div class="header-actions">
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>All Systems Operational</span>
+            </div>
+            <div class="user-info">
+                <div id="currentUser">Admin User</div>
+                <div class="header-environment">Environment: Production</div>
+            </div>
+            <button class="btn-menu" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
+                <i class="fas fa-bars"></i> <span>Menu</span>
+            </button>
+        </div>
+    </div>
+       <!-- RIGHT SIDEBAR MENU -->
+    <!-- RIGHT SIDEBAR MENU -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="sidebarMenu" aria-labelledby="sidebarMenuLabel">
+    <!-- Content will be rendered by SidebarModule.js -->
+</div>
+
+    
+
+    <!-- MAIN CONTENT AREA -->
+
+    <!-- MAIN CONTENT AREA -->
+<div class="main-container">
+    <div class="dashboard-content">
+        
+        <!-- AUDIT LOGS MONITORING PAGE -->
+        <div id="page-audit-logs" class="page active">
+            <div class="page-header">
+                <h1 class="page-title"><i class="fas fa-clipboard-check"></i> Audit Logs Monitoring</h1>
+                <p class="page-subtitle">Comprehensive graphical analytics and real-time monitoring of system audit trails. Visualize user activities, compliance events, and security incidents with drill-down capabilities for forensic investigations.</p>
+            </div>
+            
+            <!-- Audit Log Configuration Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-sliders-h"></i> Audit Log Configuration</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="resetAuditFilters">
+                            <i class="fas fa-undo"></i> Reset
+                        </button>
+                        <button class="btn btn-sm btn-primary" id="generateAuditReport">
+                            <i class="fas fa-play"></i> Generate Report
+                        </button>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div>
+                        <label class="form-label fw-bold">Log Type</label>
+                        <select class="form-select" id="auditLogType">
+                            <option value="all">All Log Types</option>
+                            <option value="authentication">Authentication Events</option>
+                            <option value="authorization">Authorization Changes</option>
+                            <option value="transaction">Transaction Reviews</option>
+                            <option value="rule-modification">Rule Modifications</option>
+                            <option value="system-config">System Configuration</option>
+                            <option value="compliance">Compliance Activities</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Time Range</label>
+                        <select class="form-select" id="auditPeriod">
+                            <option value="1h">Last Hour</option>
+                            <option value="24h" selected>Last 24 Hours</option>
+                            <option value="7d">Last 7 Days</option>
+                            <option value="30d">Last 30 Days</option>
+                            <option value="custom">Custom Range</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">User/Role</label>
+                        <select class="form-select" id="auditUser">
+                            <option value="all">All Users</option>
+                            <option value="admin">Administrators</option>
+                            <option value="analyst">Fraud Analysts</option>
+                            <option value="compliance">Compliance Officers</option>
+                            <option value="system">System Processes</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold">Severity Level</label>
+                        <select class="form-select" id="auditSeverity">
+                            <option value="all">All Severities</option>
+                            <option value="critical">Critical Events</option>
+                            <option value="warning">Warnings</option>
+                            <option value="info">Informational</option>
+                            <option value="debug">Debug/Verbose</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-3 d-flex justify-content-end gap-2">
+                    <button class="btn btn-outline" id="saveAuditConfig">
+                        <i class="fas fa-bookmark"></i> Save Configuration
+                    </button>
+                    <button class="btn btn-primary" id="runAuditQuery">
+                        <i class="fas fa-search"></i> Run Query
+                    </button>
+                </div>
+            </div>
+
+            <!-- Executive Summary Cards -->
+            <div class="content-grid mt-3">
+                <div class="panel text-center p-4 status-card">
+                    <div class="display-4 fw-bold text-primary mb-2" id="totalAuditEvents">24,847</div>
+                    <div class="fs-5 fw-bold">Total Audit Events</div>
+                    <div class="mt-2 text-muted small">Last 24 hours</div>
+                    <div class="mt-3">
+                        <span class="badge badge-info">View Details</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card critical">
+                    <div class="display-4 fw-bold text-danger mb-2" id="criticalEvents">47</div>
+                    <div class="fs-5 fw-bold">Critical Events</div>
+                    <div class="mt-2 text-muted small">Requiring immediate attention</div>
+                    <div class="mt-3">
+                        <span class="badge badge-critical">Action Required</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card warning">
+                    <div class="display-4 fw-bold text-warning mb-2" id="suspiciousActivities">127</div>
+                    <div class="fs-5 fw-bold">Suspicious Activities</div>
+                    <div class="mt-2 text-muted small">Flagged for review</div>
+                    <div class="mt-3">
+                        <span class="badge badge-warning">Review Required</span>
+                    </div>
+                </div>
+                <div class="panel text-center p-4 status-card operational">
+                    <div class="display-4 fw-bold text-success mb-2" id="complianceScore">98.7%</div>
+                    <div class="fs-5 fw-bold">Compliance Score</div>
+                    <div class="mt-2 text-muted small">Based on audit completeness</div>
+                    <div class="mt-3">
+                        <span class="badge badge-success">Excellent</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Audit Visualization: Event Timeline -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-chart-area"></i> Audit Event Timeline</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="toggleTimelineView">
+                            <i class="fas fa-expand"></i> Full Screen
+                        </button>
+                        <button class="btn btn-sm btn-outline" id="exportTimeline">
+                            <i class="fas fa-download"></i> Export PNG
+                        </button>
+                    </div>
+                </div>
+                <div style="height: 400px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark); position: relative;">
+                    <!-- Placeholder for Chart.js or similar library -->
+                    <div class="text-center">
+                        <i class="fas fa-chart-line" style="font-size: 4rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                        <p class="mb-0 fw-bold">Audit Event Frequency Over Time</p>
+                        <p class="text-muted small">Hourly event counts with severity breakdown</p>
+                        <div class="mt-3 d-flex justify-content-center gap-4 small">
+                            <div><i class="fas fa-circle text-danger me-1"></i> Critical Events</div>
+                            <div><i class="fas fa-circle text-warning me-1"></i> Warnings</div>
+                            <div><i class="fas fa-circle text-info me-1"></i> Informational</div>
+                            <div><i class="fas fa-circle text-success me-1"></i> Normal Activity</div>
+                        </div>
+                    </div>
+                    <!-- In production: Canvas element for Chart.js would render here -->
+                    <!-- <canvas id="auditTimelineChart"></canvas> -->
+                </div>
+                <div class="mt-4">
+                    <h5 class="mb-3">Key Audit Insights</h5>
+                    <div class="content-grid">
+                        <div class="border rounded p-3">
+                            <h6 class="fw-bold mb-2"><i class="fas fa-exclamation-triangle text-danger me-2"></i>Unusual Activity Spike</h6>
+                            <p class="text-muted small mb-0">Feb 16 14:00-15:00: 340% increase in authentication events. Correlated with potential brute-force attempt from IP cluster.</p>
+                        </div>
+                        <div class="border rounded p-3">
+                            <h6 class="fw-bold mb-2"><i class="fas fa-check-circle text-success me-2"></i>Compliance Milestone</h6>
+                            <p class="text-muted small mb-0">Feb 15: All required audit events logged for PCI DSS Requirement 10. Zero gaps in audit trail.</p>
+                        </div>
+                        <div class="border rounded p-3">
+                            <h6 class="fw-bold mb-2"><i class="fas fa-user-shield text-info me-2"></i>Access Pattern Alert</h6>
+                            <p class="text-muted small mb-0">3 analysts accessed sensitive transaction data outside business hours. Review recommended for policy compliance.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Activity Distribution -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-users"></i> User Activity Distribution</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="toggleUserView">
+                            <i class="fas fa-expand"></i> Full Screen
+                        </button>
+                        <button class="btn btn-sm btn-outline" id="exportUserActivity">
+                            <i class="fas fa-download"></i> Export Data
+                        </button>
+                    </div>
+                </div>
+                <div style="height: 400px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark); position: relative;">
+                    <!-- Placeholder for user activity chart -->
+                    <div class="text-center">
+                        <i class="fas fa-chart-pie" style="font-size: 4rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                        <p class="mb-0 fw-bold">Audit Events by User Role</p>
+                        <p class="text-muted small">Distribution of activities across user roles with action type breakdown</p>
+                        <div class="mt-3 d-flex justify-content-center gap-3 small">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #3b82f6; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>Administrators</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #10b981; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>Fraud Analysts</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #f97316; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>Compliance Officers</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge" style="background: #6b7280; width: 16px; height: 16px; border-radius: 4px;"></span>
+                                <span>System Processes</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <h5 class="mb-3">Top Active Users (Last 24h)</h5>
+                    <div style="overflow-x: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Role</th>
+                                    <th>Total Events</th>
+                                    <th>Critical Events</th>
+                                    <th>Last Activity</th>
+                                    <th>Risk Score</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>admin</strong></td>
+                                    <td>Administrator</td>
+                                    <td>1,247</td>
+                                    <td><span class="badge badge-critical">12</span></td>
+                                    <td>2026-02-16 14:32:18</td>
+                                    <td><span class="badge badge-success">Low</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">View Details</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>analyst_jane</strong></td>
+                                    <td>Fraud Analyst</td>
+                                    <td>847</td>
+                                    <td><span class="badge badge-warning">8</span></td>
+                                    <td>2026-02-16 14:28:15</td>
+                                    <td><span class="badge badge-success">Low</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">View Details</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>analyst_john</strong></td>
+                                    <td>Fraud Analyst</td>
+                                    <td>623</td>
+                                    <td><span class="badge badge-info">3</span></td>
+                                    <td>2026-02-16 14:15:33</td>
+                                    <td><span class="badge badge-success">Low</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">View Details</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>compliance_officer</strong></td>
+                                    <td>Compliance Officer</td>
+                                    <td>247</td>
+                                    <td><span class="badge badge-success">0</span></td>
+                                    <td>2026-02-16 13:45:09</td>
+                                    <td><span class="badge badge-success">Low</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">View Details</button>
+                                    </td>
+                                </tr>
+                                <tr class="warning">
+                                    <td><strong>system_audit</strong></td>
+                                    <td>System Process</td>
+                                    <td>18,247</td>
+                                    <td><span class="badge badge-warning">24</span></td>
+                                    <td>2026-02-16 14:32:18</td>
+                                    <td><span class="badge badge-warning">Medium</span></td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline">View Details</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Type Analysis -->
+            <div class="content-grid mt-3">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-tasks"></i> Action Type Distribution</div>
+                    </div>
+                    <div style="height: 250px; background: var(--neutral-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--neutral-dark)">
+                        <div class="text-center">
+                            <i class="fas fa-chart-bar" style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;"></i>
+                            <p class="mb-0">Audit events by action type</p>
+                            <small class="text-muted">Login attempts, rule changes, transaction reviews, config updates</small>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-around text-center small">
+                        <div>
+                            <div class="fw-bold text-primary">8,247</div>
+                            <div class="text-muted">Authentication</div>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-success">12,847</div>
+                            <div class="text-muted">Transaction Reviews</div>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-warning">2,847</div>
+                            <div class="text-muted">Rule Modifications</div>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-info">906</div>
+                            <div class="text-muted">System Config</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-brain"></i> AI-Powered Anomaly Detection</div>
+                    </div>
+                    <div class="alert alert-info mb-3">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-robot me-2"></i>Machine Learning Insights</h6>
+                        <p class="mb-0 small">Our AI engine has identified 3 anomalous patterns in audit logs that may indicate security incidents or policy violations.</p>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Detected Anomalies</h6>
+                        <ul class="mb-4">
+                            <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Unusual Access Pattern:</strong> User analyst_john accessed 47 high-risk transactions in 15 minutes (baseline: 5-10/hour)</li>
+                            <li class="mb-2"><i class="fas fa-circle text-danger me-2"></i> <strong>Rule Modification Cluster:</strong> 8 rule changes from same IP within 2-hour window during non-business hours</li>
+                            <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Geographic Anomaly:</strong> Admin login from new country followed by sensitive data export within 30 minutes</li>
+                            <li class="mb-2"><i class="fas fa-circle text-warning me-2"></i> <strong>Time Pattern Deviation:</strong> 31 compliance reports generated at 3:00-4:00 AM (outside scheduled batch window)</li>
+                            <li><i class="fas fa-circle text-info me-2"></i> <strong>Volume Spike:</strong> Authentication events increased 340% during 14:00-15:00 UTC window</li>
+                        </ul>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary" id="runDeepAnomalyAnalysis">
+                                <i class="fas fa-search"></i> Run Deep Anomaly Analysis
+                            </button>
+                            <button class="btn btn-outline" id="exportAnomalyReport">
+                                <i class="fas fa-file-export"></i> Export Anomaly Report
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compliance & Regulatory Tracking -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-shield-alt"></i> Compliance & Regulatory Tracking</div>
+                </div>
+                <div class="content-grid">
+                    <div class="flex-fill">
+                        <h6 class="fw-bold mb-3">Regulatory Framework Alignment</h6>
+                        <ul class="compliance-item">
+                            <li><i class="fas fa-check-circle text-success me-2"></i> FFIEC CAT - Section III.D.3: Audit trail completeness and integrity</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> PCI DSS Requirement 10: Track and monitor all access to cardholder data</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> GDPR Article 30: Records of processing activities</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> SOX Section 404: Internal controls over financial reporting</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> Central Bank Circular 1112 (Philippines): Audit requirements for financial institutions</li>
+                        </ul>
+                    </div>
+                    <div class="text-center" style="min-width: 200px;">
+                        <div class="mb-3">
+                            <span class="badge badge-success status-compliant fs-5">COMPLIANT</span>
+                        </div>
+                        <button class="btn btn-success w-100 mb-2">
+                            <i class="fas fa-file-pdf"></i> Generate Compliance Package
+                        </button>
+                        <button class="btn btn-outline w-100">
+                            <i class="fas fa-certificate"></i> Verify Audit Integrity
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <h6 class="fw-bold mb-3">Audit Trail Integrity Metrics</h6>
+                    <div class="content-grid">
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-success">100%</div>
+                            <small class="text-muted">Log Completeness</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-success">100%</div>
+                            <small class="text-muted">Evidence Hash Integrity</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-info">7 Years</div>
+                            <small class="text-muted">Retention Period</small>
+                        </div>
+                        <div class="text-center p-3 border rounded">
+                            <div class="display-6 fw-bold text-warning">0</div>
+                            <small class="text-muted">Tampering Attempts</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Audit Log Table -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-list"></i> Detailed Audit Log Entries</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="exportAuditLogs">
+                            <i class="fas fa-download"></i> Export CSV
+                        </button>
+                        <button class="btn btn-sm btn-outline" id="exportAuditPDF">
+                            <i class="fas fa-file-pdf"></i> Export PDF
+                        </button>
+                    </div>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>
+                                    <input type="checkbox" id="selectAllLogs" class="form-check-input">
+                                </th>
+                                <th>Timestamp (UTC)</th>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Resource</th>
+                                <th>IP Address</th>
+                                <th>Severity</th>
+                                <th>Details</th>
+                                <th>Evidence Hash</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditLogEntries">
+                            <tr class="critical">
+                                <td>
+                                    <input type="checkbox" class="form-check-input log-select" data-log="LOG-001">
+                                </td>
+                                <td>2026-02-16 14:22:18</td>
+                                <td>admin</td>
+                                <td>RULE_ACTIVATION</td>
+                                <td>RULE-001</td>
+                                <td>192.168.1.100</td>
+                                <td><span class="badge badge-critical">Critical</span></td>
+                                <td>Activated high-risk transaction rule for Nigeria</td>
+                                <td><code class="small">a1b2c3d4e5...</code></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-001">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-001">
+                                        <i class="fas fa-flag"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr class="warning">
+                                <td>
+                                    <input type="checkbox" class="form-check-input log-select" data-log="LOG-002">
+                                </td>
+                                <td>2026-02-16 14:15:33</td>
+                                <td>analyst_jane</td>
+                                <td>TRANSACTION_REVIEW</td>
+                                <td>TXN-A7B9C2</td>
+                                <td>192.168.1.105</td>
+                                <td><span class="badge badge-warning">Warning</span></td>
+                                <td>Reviewed high-value transaction, marked as FRAUD</td>
+                                <td><code class="small">f6e5d4c3b2...</code></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-002">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-002">
+                                        <i class="fas fa-flag"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input log-select" data-log="LOG-003">
+                                </td>
+                                <td>2026-02-16 14:05:22</td>
+                                <td>compliance_officer</td>
+                                <td>REPORT_GENERATION</td>
+                                <td>PCI-DSS-Q1-2026</td>
+                                <td>192.168.1.110</td>
+                                <td><span class="badge badge-info">Info</span></td>
+                                <td>Generated PCI DSS compliance report for Q1 2026</td>
+                                <td><code class="small">1a2b3c4d5e...</code></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-003">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-003">
+                                        <i class="fas fa-flag"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr class="warning">
+                                <td>
+                                    <input type="checkbox" class="form-check-input log-select" data-log="LOG-004">
+                                </td>
+                                <td>2026-02-16 13:45:09</td>
+                                <td>analyst_john</td>
+                                <td>BULK_DATA_EXPORT</td>
+                                <td>TRANSACTION_DATA</td>
+                                <td>192.168.1.115</td>
+                                <td><span class="badge badge-warning">Warning</span></td>
+                                <td>Exported 1,247 transaction records for external analysis</td>
+                                <td><code class="small">9z8y7x6w5v...</code></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-004">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-004">
+                                        <i class="fas fa-flag"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="form-check-input log-select" data-log="LOG-005">
+                                </td>
+                                <td>2026-02-16 13:30:15</td>
+                                <td>system_audit</td>
+                                <td>AUTO_BACKUP</td>
+                                <td>AUDIT_DATABASE</td>
+                                <td>127.0.0.1</td>
+                                <td><span class="badge badge-success">Success</span></td>
+                                <td>Automated backup of audit database completed successfully</td>
+                                <td><code class="small">4u3t2s1r0q...</code></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-005">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" data-log="LOG-005">
+                                        <i class="fas fa-flag"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                    <div class="text-muted">
+                        <select class="form-select form-select-sm d-inline-block w-auto me-2">
+                            <option>5 per page</option>
+                            <option selected>10 per page</option>
+                            <option>25 per page</option>
+                            <option>50 per page</option>
+                        </select>
+                        Showing 1-5 of 24,847 audit events
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline me-2" disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <button class="btn btn-sm btn-primary me-1">1</button>
+                        <button class="btn btn-sm btn-outline me-1">2</button>
+                        <button class="btn btn-sm btn-outline me-1">3</button>
+                        <span class="me-2">...</span>
+                        <button class="btn btn-sm btn-outline me-2">4,970</button>
+                        <button class="btn btn-sm btn-outline">
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Export & Scheduling Options -->
+            <div class="content-grid mt-3">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-file-export"></i> Export Options</div>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Available Formats</h6>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-pdf me-2"></i>Export as PDF (Executive Summary)
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-csv me-2"></i>Export as CSV (Raw Data)
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-excel me-2"></i>Export as Excel (Pivot Tables)
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-file-powerpoint me-2"></i>Export as PowerPoint (Presentation)
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-database me-2"></i>Export as JSON (API Integration)
+                            </button>
+                        </div>
+                        <div class="mt-4 pt-3 border-top">
+                            <h6 class="fw-bold mb-3">Scheduled Reports</h6>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="dailyAuditReport" checked>
+                                <label class="form-check-label" for="dailyAuditReport">
+                                    Daily Audit Summary (7:00 AM UTC)
+                                </label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="weeklyComplianceReport" checked>
+                                <label class="form-check-label" for="weeklyComplianceReport">
+                                    Weekly Compliance Report (Monday 8:00 AM UTC)
+                                </label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="monthlyAuditReport">
+                                <label class="form-check-label" for="monthlyAuditReport">
+                                    Monthly Regulatory Package (1st of month)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title"><i class="fas fa-share-alt"></i> Share & Collaborate</div>
+                    </div>
+                    <div class="mt-3">
+                        <h6 class="fw-bold mb-3">Distribution Options</h6>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Email Recipients</label>
+                            <div class="input-group">
+                                <input type="email" class="form-control" placeholder="Enter email addresses">
+                                <button class="btn btn-outline" type="button">
+                                    <i class="fas fa-plus"></i> Add
+                                </button>
+                            </div>
+                            <small class="text-muted">Separate multiple emails with commas</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Access Level</label>
+                            <select class="form-select">
+                                <option>View Only</option>
+                                <option selected>View & Comment</option>
+                                <option>Full Access</option>
+                            </select>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary">
+                                <i class="fas fa-envelope"></i> Email Report
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-link"></i> Generate Shareable Link
+                            </button>
+                            <button class="btn btn-outline">
+                                <i class="fas fa-users"></i> Share with Compliance Team
+                            </button>
+                        </div>
+                        <div class="mt-4 pt-3 border-top">
+                            <h6 class="fw-bold mb-3">Recent Shares</h6>
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold small">Daily Audit Summary - Feb 16</div>
+                                        <small class="text-muted">Sent to: compliance@quantech.international</small>
+                                    </div>
+                                    <span class="badge bg-success">Delivered</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold small">PCI DSS Evidence Package - Feb 15</div>
+                                        <small class="text-muted">Shared with: External Auditor Firm</small>
+                                    </div>
+                                    <span class="badge bg-info">Viewed</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold small">Suspicious Activity Report - Feb 14</div>
+                                        <small class="text-muted">Sent to: security-team@quantech.international</small>
+                                    </div>
+                                    <span class="badge bg-success">Delivered</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Real-Time Alert Integration -->
+            <div class="panel mt-3">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fas fa-bell"></i> Real-Time Audit Alerts</div>
+                    <div class="panel-actions">
+                        <button class="btn btn-sm btn-outline" id="configureAlerts">
+                            <i class="fas fa-cog"></i> Configure Alerts
+                        </button>
+                    </div>
+                </div>
+                <div class="alert-list">
+                    <div class="alert-item critical">
+                        <div class="alert-icon">
+                            <i class="fas fa-exclamation-triangle text-danger"></i>
+                        </div>
+                        <div class="alert-content">
+                            <div class="alert-title fw-bold">Multiple Failed Login Attempts</div>
+                            <div class="alert-description text-muted small">15 failed login attempts from IP 203.0.113.42 within 5 minutes. Potential brute-force attack detected.</div>
+                            <div class="alert-meta small text-muted mt-1">
+                                <i class="fas fa-clock me-1"></i> 14:32:18 UTC | 
+                                <i class="fas fa-globe me-1"></i> IP: 203.0.113.42 |
+                                <i class="fas fa-robot me-1"></i> Auto-Blocked
+                            </div>
+                        </div>
+                        <div class="alert-actions">
+                            <button class="btn btn-sm btn-outline">Investigate</button>
+                        </div>
+                    </div>
+                    
+                    <div class="alert-item warning">
+                        <div class="alert-icon">
+                            <i class="fas fa-exclamation-circle text-warning"></i>
+                        </div>
+                        <div class="alert-content">
+                            <div class="alert-title fw-bold">Unusual Data Export Volume</div>
+                            <div class="alert-description text-muted small">User analyst_john exported 1,247 transaction records (baseline: 50-100/day). Review recommended.</div>
+                            <div class="alert-meta small text-muted mt-1">
+                                <i class="fas fa-clock me-1"></i> 13:45:09 UTC | 
+                                <i class="fas fa-user me-1"></i> analyst_john |
+                                <i class="fas fa-flag me-1"></i> Flagged for Review
+                            </div>
+                        </div>
+                        <div class="alert-actions">
+                            <button class="btn btn-sm btn-outline">Review</button>
+                        </div>
+                    </div>
+                    
+                    <div class="alert-item info">
+                        <div class="alert-icon">
+                            <i class="fas fa-info-circle text-info"></i>
+                        </div>
+                        <div class="alert-content">
+                            <div class="alert-title fw-bold">Compliance Report Generated</div>
+                            <div class="alert-description text-muted small">PCI DSS Q1 2026 compliance report successfully generated and stored in secure archive.</div>
+                            <div class="alert-meta small text-muted mt-1">
+                                <i class="fas fa-clock me-1"></i> 14:05:22 UTC | 
+                                <i class="fas fa-file-alt me-1"></i> PCI-DSS-Q1-2026 |
+                                <i class="fas fa-check-circle me-1"></i> Completed
+                            </div>
+                        </div>
+                        <div class="alert-actions">
+                            <button class="btn btn-sm btn-outline">View Report</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-top">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="emailAlerts" checked>
+                        <label class="form-check-label" for="emailAlerts">
+                            Email notifications for critical audit events
+                        </label>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="smsAlerts">
+                        <label class="form-check-label" for="smsAlerts">
+                            SMS alerts for security incidents
+                        </label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="escalationEnabled" checked>
+                        <label class="form-check-label" for="escalationEnabled">
+                            Auto-escalate unacknowledged critical alerts after 10 minutes
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    
+        
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container">
+            <p>Quantech AI Architecture &copy; 2026 | FraudGuard Pro v3.2.1</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Modular TypeScript Architecture (Compiled) -->
+    <script src="/frontend/MonitoringAnalytics/FraudGuardApp.js"></script>
+    <script src="/frontend/MonitoringAnalytics/HeatmapModule.js"></script>
+    <script src="/frontend/MonitoringAnalytics/SidebarModule.js"></script>
+</body>
+</html>
